@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CapCut Pro Store</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero-card">
+      <div class="hero-top">
+        <div class="brand-group">
+          <div class="brand-logo">CC<span>PRO</span></div>
+          <div>
+            <h1>CapCut Pro Store</h1>
+            <p class="brand-sub">ស្កេន KHQR ពិត • ផ្ញើគណនីចូលឆាត Telegram ភ្លាមៗ</p>
+          </div>
+        </div>
+        <span id="tg-status-pill" class="status-pill offline">Checking...</span>
+      </div>
+
+      <div class="user-strip">
+        <div class="user-avatar" id="user-avatar">U</div>
+        <div class="user-meta">
+          <div id="user-name" class="user-name">កំពុងភ្ជាប់គណនី Telegram...</div>
+          <div id="user-id-text" class="user-id">Chat ID: -</div>
+        </div>
+      </div>
+    </header>
+
+    <main id="store-view">
+      <div class="section-heading">
+        <h2>ជ្រើសរើសកញ្ចប់សេវាកម្ម</h2>
+        <span class="pill-note">Live Stock</span>
+      </div>
+      <div id="plans-grid" class="plans-list"></div>
+    </main>
+
+    <section id="checkout-view" class="checkout-card hidden">
+      <div class="checkout-header">
+        <div>
+          <span class="step-tag">ទូទាត់តាម Bakong KHQR</span>
+          <h2 id="checkout-plan-title">-</h2>
+        </div>
+        <div id="checkout-plan-price" class="price-big">$0.00</div>
+      </div>
+
+      <div class="khqr-box">
+        <div class="khqr-top">KHQR PAYMENT</div>
+        <div class="khqr-content">
+          <img id="khqr-image" src="" alt="KHQR Code" class="khqr-img hidden" />
+          <p id="khqr-string-preview" class="khqr-code-text"></p>
+          <p class="ref-text">លេខយោង៖ <strong id="payment-bill-id">-</strong></p>
+        </div>
+      </div>
+
+      <div id="payment-status-box" class="alert-box waiting">
+        សូមស្កេន KHQR ក្នុង App ធនាគារ រួចចុច «ពិនិត្យការទូទាត់»។
+      </div>
+
+      <div class="action-stack">
+        <button id="check-payment-btn" class="btn-success" type="button">
+          ពិនិត្យការទូទាត់ (Verify KHQR)
+        </button>
+        <button id="back-btn" class="btn-ghost" type="button">
+          ត្រឡប់ក្រោយ
+        </button>
+      </div>
+    </section>
+
+    <section id="done-view" class="success-card hidden">
+      <div class="check-icon">✓</div>
+      <h2>ទូទាត់ប្រាក់ជោគជ័យ!</h2>
+      <p>Bot បានផ្ញើសារបញ្ជាក់ និងគណនី CapCut Pro ចូលឆាត Telegram របស់អ្នករួចរាល់ហើយ។</p>
+      <button id="close-app-btn" class="btn-primary" type="button">បិទ និងមើលសារក្នុង Telegram</button>
+    </section>
+  </div>
+
+  <div id="bottom-bar" class="bottom-bar">
+    <div>
+      <span class="bottom-label">កញ្ចប់ដែលបានជ្រើស</span>
+      <strong id="selected-summary">មិនទាន់ជ្រើសរើស</strong>
+    </div>
+    <button id="pay-now-btn" class="btn-primary" type="button" disabled>បង្កើត QR</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
