@@ -1,92 +1,121 @@
 <!DOCTYPE html>
 <html lang="km">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CapCut Pro Store</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CREATOR GEAR KH - Mini App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="hero-card">
-      <div class="hero-top">
-        <div class="brand-group">
-          <div class="brand-logo">CC<span>PRO</span></div>
-          <div>
-            <h1>CapCut Pro Store</h1>
-            <p class="brand-sub">ស្កេន KHQR ពិត • ផ្ញើគណនីចូលឆាត Telegram ភ្លាមៗ</p>
-          </div>
+  <div class="app-container">
+    <nav class="navbar">
+      <div class="brand">
+        <div class="logo-box">
+          <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="6" width="20" height="20" rx="6" fill="url(#logoGrad)"/>
+            <path d="M22 12.5L29 8.5V23.5L22 19.5V12.5Z" fill="#38BDF8"/>
+            <polygon points="10,11 17,16 10,21" fill="#FFFFFF"/>
+            <defs>
+              <linearGradient id="logoGrad" x1="2" y1="6" x2="22" y2="26" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0284C7"/>
+                <stop offset="1" stop-color="#2563EB"/>
+              </linearGradient>
+            </defs>
+          </svg>
         </div>
-        <span id="tg-status-pill" class="status-pill offline">Checking...</span>
-      </div>
-
-      <div class="user-strip">
-        <div class="user-avatar" id="user-avatar">U</div>
-        <div class="user-meta">
-          <div id="user-name" class="user-name">កំពុងភ្ជាប់គណនី Telegram...</div>
-          <div id="user-id-text" class="user-id">Chat ID: -</div>
-        </div>
-      </div>
-    </header>
-
-    <main id="store-view">
-      <div class="section-heading">
-        <h2>ជ្រើសរើសកញ្ចប់សេវាកម្ម</h2>
-        <span class="pill-note">Live Stock</span>
-      </div>
-      <div id="plans-grid" class="plans-list"></div>
-    </main>
-
-    <section id="checkout-view" class="checkout-card hidden">
-      <div class="checkout-header">
-        <div>
-          <span class="step-tag">ទូទាត់តាម Bakong KHQR</span>
-          <h2 id="checkout-plan-title">-</h2>
-        </div>
-        <div id="checkout-plan-price" class="price-big">$0.00</div>
-      </div>
-
-      <div class="khqr-box">
-        <div class="khqr-top">KHQR PAYMENT</div>
-        <div class="khqr-content">
-          <img id="khqr-image" src="" alt="KHQR Code" class="khqr-img hidden" />
-          <p id="khqr-string-preview" class="khqr-code-text"></p>
-          <p class="ref-text">លេខយោង៖ <strong id="payment-bill-id">-</strong></p>
+        <div class="brand-text">
+          <span class="brand-name">CREATOR GEAR</span>
+          <span class="brand-sub">សម្ភារៈថតវីដេអូសម្រាប់អ្នកថ្មី</span>
         </div>
       </div>
 
-      <div id="payment-status-box" class="alert-box waiting">
-        សូមស្កេន KHQR ក្នុង App ធនាគារ រួចចុច «ពិនិត្យការទូទាត់»។
-      </div>
+      <button id="open-cart-btn" class="cart-icon-btn" aria-label="កន្ត្រកទំនិញ">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9" cy="21" r="1"></circle>
+          <circle cx="20" cy="21" r="1"></circle>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+        </svg>
+        <span id="cart-badge" class="cart-badge hidden">0</span>
+      </button>
+    </nav>
 
-      <div class="action-stack">
-        <button id="check-payment-btn" class="btn-success" type="button">
-          ពិនិត្យការទូទាត់ (Verify KHQR)
-        </button>
-        <button id="back-btn" class="btn-ghost" type="button">
-          ត្រឡប់ក្រោយ
-        </button>
+    <section class="hero-banner">
+      <div class="hero-content">
+        <span class="hero-pill">Starter Kits</span>
+        <h1>ចំណាយតិច ថតវីដេអូច្បាស់ដូចអ្នកអាជីព</h1>
+        <p>ជ្រើសរើសឈុតសម្ភារៈដែលត្រូវនឹងទូរស័ព្ទរបស់អ្នក ទិញភ្លាមប្រើបានភ្លាម</p>
       </div>
     </section>
 
-    <section id="done-view" class="success-card hidden">
-      <div class="check-icon">✓</div>
-      <h2>ទូទាត់ប្រាក់ជោគជ័យ!</h2>
-      <p>Bot បានផ្ញើសារបញ្ជាក់ និងគណនី CapCut Pro ចូលឆាត Telegram របស់អ្នករួចរាល់ហើយ។</p>
-      <button id="close-app-btn" class="btn-primary" type="button">បិទ និងមើលសារក្នុង Telegram</button>
+    <section class="filter-section">
+      <div class="section-title">
+        <span>ប្រភេទរន្ធសាកទូរស័ព្ទ</span>
+      </div>
+      <div class="filter-buttons">
+        <button type="button" class="filter-btn active" data-filter="all">ទាំងអស់</button>
+        <button type="button" class="filter-btn" data-filter="lightning">iPhone (Lightning)</button>
+        <button type="button" class="filter-btn" data-filter="type-c">Type-C (iPhone 15+/Android)</button>
+      </div>
     </section>
+
+    <main id="product-list" class="product-grid"></main>
   </div>
 
-  <div id="bottom-bar" class="bottom-bar">
-    <div>
-      <span class="bottom-label">កញ្ចប់ដែលបានជ្រើស</span>
-      <strong id="selected-summary">មិនទាន់ជ្រើសរើស</strong>
+  <div id="floating-cart-bar" class="floating-cart hidden">
+    <div class="floating-cart-info">
+      <span id="floating-count">0 ឈុតក្នុងកន្ត្រក</span>
+      <strong id="floating-total">$0.00</strong>
     </div>
-    <button id="pay-now-btn" class="btn-primary" type="button" disabled>បង្កើត QR</button>
+    <button type="button" id="view-cart-btn" class="floating-cart-btn">មើលកន្ត្រក &rarr;</button>
+  </div>
+
+  <div id="cart-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>កន្ត្រកទំនិញរបស់អ្នក</h2>
+        <button type="button" id="close-cart-modal" class="close-btn">&times;</button>
+      </div>
+
+      <div id="cart-items-container" class="cart-items-list"></div>
+
+      <div id="cart-summary-box" class="cart-summary hidden">
+        <div class="summary-row">
+          <span>តម្លៃសរុបទាំងអស់៖</span>
+          <span id="cart-grand-total" class="grand-total">$0.00</span>
+        </div>
+
+        <form id="order-form">
+          <div class="form-group">
+            <label for="customer-name">ឈ្មោះអ្នកទទួល *</label>
+            <input type="text" id="customer-name" required placeholder="បញ្ចូលឈ្មោះរបស់អ្នក">
+          </div>
+
+          <div class="form-group">
+            <label for="customer-phone">លេខទូរស័ព្ទ (Telegram / តេបាន) *</label>
+            <input type="tel" id="customer-phone" required placeholder="ឧទាហរណ៍៖ 012 345 678">
+          </div>
+
+          <div class="form-group">
+            <label for="customer-address">ទីតាំងដឹកជញ្ជូន (ខេត្ត/ក្រុង ឬ អាសយដ្ឋាន) *</label>
+            <textarea id="customer-address" rows="2" required placeholder="ឧទាហរណ៍៖ ភ្នំពេញ, ស្ទឹងមានជ័យ..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="payment-method">វិធីសាស្ត្រទូទាត់</label>
+            <select id="payment-method">
+              <option value="COD">ទូទាត់ពេលទទួលឥវ៉ាន់ (COD)</option>
+              <option value="KHQR">បាញ់ប្រាក់តាម KHQR (ABA / ACLEDA)</option>
+            </select>
+          </div>
+
+          <button type="submit" class="submit-btn">បញ្ជាក់ការកម្ម៉ង់ឥឡូវនេះ</button>
+        </form>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
