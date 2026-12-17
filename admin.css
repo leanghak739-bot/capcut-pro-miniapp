@@ -12,7 +12,7 @@ body {
 }
 
 .admin-wrapper {
-  max-width: 1150px;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
@@ -91,11 +91,11 @@ body {
 
 .main-grid {
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
+  grid-template-columns: 1.05fr 1.15fr;
   gap: 20px;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 900px) {
   .main-grid {
     grid-template-columns: 1fr;
   }
@@ -168,22 +168,22 @@ body {
 }
 
 .image-preview-box img {
-  width: 100%;
-  max-height: 200px;
+  width: 140px;
+  height: 105px;
   object-fit: cover;
   display: block;
 }
 
 .clear-img-btn {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 6px;
+  left: 6px;
   background: rgba(220, 38, 38, 0.9);
   color: #ffffff;
   border: none;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -272,6 +272,51 @@ body {
   gap: 12px;
 }
 
+/* ក្រឡាតូចៗសម្រាប់មើលផលិតផលបានច្រើនក្នុង Admin */
+.list-container.compact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.compact-prod-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  padding: 8px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.compact-prod-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.compact-prod-top img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  flex-shrink: 0;
+}
+
+.compact-prod-top h4 {
+  font-size: 0.8rem;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.compact-prod-meta {
+  font-size: 0.7rem;
+  color: #475569;
+  line-height: 1.35;
+}
+
 .item-card {
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -283,17 +328,19 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
 .item-card-header h4 {
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 700;
 }
 
 .price-tag {
   font-weight: 700;
   color: #ef4444;
+  font-size: 0.84rem;
 }
 
 .item-meta {
@@ -303,17 +350,27 @@ body {
   line-height: 1.5;
 }
 
+.tg-pill {
+  display: inline-block;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+}
+
 .action-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .btn-sm {
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: 5px 9px;
+  border-radius: 7px;
   border: none;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
 }
