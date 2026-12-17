@@ -1,136 +1,301 @@
-<!DOCTYPE html>
-<html lang="km">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CREATOR GEAR - Admin Dashboard</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css">
-</head>
-<body>
-  <div class="admin-wrapper">
-    <header class="admin-header">
-      <div class="brand">
-        <div class="logo-box">
-          <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
-            <rect x="2" y="6" width="20" height="20" rx="6" fill="#0284c7"/>
-            <path d="M22 12.5L29 8.5V23.5L22 19.5V12.5Z" fill="#38BDF8"/>
-            <polygon points="10,11 17,16 10,21" fill="#FFFFFF"/>
-          </svg>
+const addProductForm = document.getElementById("add-product-form");
+const formPanelTitle = document.getElementById("form-panel-title");
+const saveProductBtn = document.getElementById("save-product-btn");
+const cancelEditBtn = document.getElementById("cancel-edit-btn");
+
+const prodImageFileInput = document.getElementById("prod-image-file");
+const prodImageUrlInput = document.getElementById("prod-image");
+const prodImagePreviewBox = document.getElementById("prod-image-preview-box");
+const prodImagePreview = document.getElementById("prod-image-preview");
+const clearProdImageBtn = document.getElementById("clear-prod-image-btn");
+
+const adminProdSearch = document.getElementById("admin-prod-search");
+const adminProductList = document.getElementById("admin-product-list");
+const adminOrderList = document.getElementById("admin-order-list");
+const orderFilterBtns = document.querySelectorAll(".pill-btn");
+
+const slipModal = document.getElementById("slip-modal");
+const closeSlipModalBtn = document.getElementById("close-slip-modal");
+const adminSlipFullImg = document.getElementById("admin-slip-full-img");
+
+const statProducts = document.getElementById("stat-products");
+const statOrders = document.getElementById("stat-orders");
+const statRevenue = document.getElementById("stat-revenue");
+
+let latestProducts = [];
+let latestOrders = [];
+let editingProductId = null;
+let uploadedImageDataUrl = "";
+let activeOrderFilter = "all";
+
+function updateImagePreview(src) {
+  if (src && src.trim()) {
+    prodImagePreview.src = src.trim();
+    prodImagePreviewBox.classList.remove("hidden");
+  } else {
+    prodImagePreview.src = "";
+    prodImagePreviewBox.classList.add("hidden");
+  }
+}
+
+prodImageFileInput.addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    uploadedImageDataUrl = await window.StoreDB.compressImageFile(file, 720, 0.75);
+    prodImageUrlInput.value = "";
+    updateImagePreview(uploadedImageDataUrl);
+  } catch (err) {
+    console.error("Image compress failed:", err);
+    alert("មិនអាចអានរូបភាពបានទេ សូមជ្រើសរើសរូបភាពផ្សេង។");
+  }
+});
+
+prodImageUrlInput.addEventListener("input", () => {
+  uploadedImageDataUrl = "";
+  prodImageFileInput.value = "";
+  updateImagePreview(prodImageUrlInput.value);
+});
+
+clearProdImageBtn.addEventListener("click", () => {
+  uploadedImageDataUrl = "";
+  prodImageFileInput.value = "";
+  prodImageUrlInput.value = "";
+  updateImagePreview("");
+});
+
+window.viewOrderSlip = function(orderId) {
+  const order = latestOrders.find((o) => o.id === orderId);
+  if (!order || !order.paymentSlip) return;
+  adminSlipFullImg.src = order.paymentSlip;
+  slipModal.classList.remove("hidden");
+};
+
+closeSlipModalBtn.addEventListener("click", () => slipModal.classList.add("hidden"));
+slipModal.addEventListener("click", (e) => {
+  if (e.target === slipModal) slipModal.classList.add("hidden");
+});
+
+function getPaymentLabel(o) {
+  if (o.paymentMethod === "KHQR") {
+    return o.paymentStatus === "paid_confirmed"
+      ? "KHQR (ភ្ញៀវបញ្ជាក់ថាចំណាយរួច)"
+      : "KHQR";
+  }
+  return "COD (បង់ពេលទទួលឥវ៉ាន់)";
+}
+
+function resetProductForm() {
+  editingProductId = null;
+  uploadedImageDataUrl = "";
+  addProductForm.reset();
+  updateImagePreview("");
+  formPanelTitle.textContent = "+ បន្ថែមឈុតផលិតផលថ្មី";
+  saveProductBtn.textContent = "រក្សាទុកឈុតផលិតផល";
+  cancelEditBtn.classList.add("hidden");
+}
+
+cancelEditBtn.addEventListener("click", resetProductForm);
+
+window.startEditProduct = function(productId) {
+  const prod = latestProducts.find((p) => p.id === productId);
+  if (!prod) return;
+
+  editingProductId = prod.id;
+  document.getElementById("prod-name").value = prod.name || "";
+  document.getElementById("prod-price").value = prod.price ?? "";
+  document.getElementById("prod-port").value = prod.portType || "both";
+  document.getElementById("prod-tag").value = prod.tag || "";
+  document.getElementById("prod-items").value = (prod.items || []).join("\n");
+
+  const existingImg = prod.imageUrl || "";
+  if (existingImg.startsWith("data:image")) {
+    uploadedImageDataUrl = existingImg;
+    prodImageUrlInput.value = "";
+  } else {
+    uploadedImageDataUrl = "";
+    prodImageUrlInput.value = existingImg;
+  }
+  updateImagePreview(existingImg);
+
+  formPanelTitle.textContent = "✏️ កែសម្រួលឈុតផលិតផល";
+  saveProductBtn.textContent = "រក្សាទុកការកែប្រែ";
+  cancelEditBtn.classList.remove("hidden");
+  addProductForm.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+function renderAdminProducts(products) {
+  latestProducts = products;
+  statProducts.textContent = products.length;
+
+  const q = adminProdSearch ? adminProdSearch.value.trim().toLowerCase() : "";
+  const list = q
+    ? products.filter((p) =>
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.tag || "").toLowerCase().includes(q)
+      )
+    : products;
+
+  if (list.length === 0) {
+    adminProductList.innerHTML = `<p style="font-size:0.85rem; color:#64748b; grid-column:1/-1;">មិនមានឈុតផលិតផលដែលត្រូវគ្នាទេ។</p>`;
+    return;
+  }
+
+  adminProductList.innerHTML = list.map((p) => `
+    <div class="compact-prod-card">
+      <div>
+        <div class="compact-prod-top">
+          ${p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.name}" onerror="this.style.display='none'">` : ""}
+          <div>
+            <h4>${p.name} ${p.active !== false ? "" : "(លាក់)"}</h4>
+            <span class="price-tag">$${Number(p.price).toFixed(2)}</span>
+          </div>
         </div>
-        <div>
-          <h1>CREATOR GEAR ADMIN</h1>
-          <p>គ្រប់គ្រងឈុតផលិតផល រូបភាព ការទូទាត់ KHQR/COD និងគណនី Telegram</p>
+        <div class="compact-prod-meta" style="margin-top:6px;">
+          រន្ធ៖ <b>${p.portType}</b> • ${p.tag || "Starter"}<br>
+          ${(p.items || []).slice(0, 2).join(", ")}
         </div>
       </div>
-      <a href="index.html" target="_blank" class="preview-link">បើកមើលហាង &rarr;</a>
-    </header>
-
-    <section class="stats-grid">
-      <div class="stat-card">
-        <span>ឈុតផលិតផលសរុប</span>
-        <strong id="stat-products">0</strong>
+      <div class="action-row">
+        <button type="button" class="btn-sm btn-edit" onclick="startEditProduct('${p.id}')">កែ</button>
+        <button type="button" class="btn-sm btn-toggle" onclick="toggleProduct('${p.id}', ${p.active !== false})">
+          ${p.active !== false ? "លាក់" : "បង្ហាញ"}
+        </button>
+        <button type="button" class="btn-sm btn-delete" onclick="deleteProduct('${p.id}')">លុប</button>
       </div>
-      <div class="stat-card">
-        <span>ការកម្ម៉ង់សរុប</span>
-        <strong id="stat-orders">0</strong>
-      </div>
-      <div class="stat-card">
-        <span>ចំណូលសរុប (បានដឹករួច)</span>
-        <strong id="stat-revenue">$0.00</strong>
-      </div>
-    </section>
-
-    <div class="main-grid">
-      <section class="panel">
-        <h2 id="form-panel-title">+ បន្ថែមឈុតផលិតផលថ្មី</h2>
-        <form id="add-product-form">
-          <div class="form-group">
-            <label for="prod-name">ឈ្មោះឈុតផលិតផល *</label>
-            <input type="text" id="prod-name" required placeholder="ឧទាហរណ៍៖ ឈុតថតក្នុងបន្ទប់ (Indoor Starter)">
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="prod-price">តម្លៃលក់ ($) *</label>
-              <input type="number" id="prod-price" step="0.01" min="0" required placeholder="15.00">
-            </div>
-
-            <div class="form-group">
-              <label for="prod-port">ប្រភេទរន្ធសាក *</label>
-              <select id="prod-port">
-                <option value="both">ប្រើបានគ្រប់ទូរស័ព្ទ (Both)</option>
-                <option value="lightning">iPhone (Lightning)</option>
-                <option value="type-c">Type-C (iPhone 15+/Android)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="prod-tag">ស្លាកសម្គាល់ (Badge)</label>
-            <input type="text" id="prod-tag" placeholder="ឧទាហរណ៍៖ ពេញនិយម / ចំណាយតិច">
-          </div>
-
-          <div class="form-group image-upload-panel">
-            <label>រូបភាពទំនិញ (ជ្រើសរើសពីម៉ាស៊ីន ឬ ដាក់ Link URL)</label>
-            <input type="file" id="prod-image-file" accept="image/*" class="file-input">
-            <input type="url" id="prod-image" placeholder="ឬ បិទភ្ជាប់ Link រូបភាព (https://...)" style="margin-top:8px;">
-            <div id="prod-image-preview-box" class="image-preview-box hidden">
-              <img id="prod-image-preview" src="" alt="Preview">
-              <button type="button" id="clear-prod-image-btn" class="clear-img-btn">លុបរូបភាព</button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="prod-items">បញ្ជីសម្ភារៈក្នុងឈុត (១ មុខ ក្នុង ១ បន្ទាត់) *</label>
-            <textarea id="prod-items" rows="4" required placeholder="ភ្លើង Ring Light 26cm&#10;Mic ឥតខ្សែ 1 ឈុត&#10;ជើងទម្រទូរស័ព្ទ"></textarea>
-          </div>
-
-          <div class="form-actions-inline">
-            <button type="submit" id="save-product-btn" class="primary-btn">រក្សាទុកឈុតផលិតផល</button>
-            <button type="button" id="cancel-edit-btn" class="secondary-btn hidden">បោះបង់ការកែ</button>
-          </div>
-        </form>
-
-        <hr class="divider">
-
-        <div class="list-toolbar">
-          <h3>បញ្ជីឈុតផលិតផលក្នុងស្តុក</h3>
-          <input type="search" id="admin-prod-search" class="mini-search" placeholder="ស្វែងរកឈ្មោះឈុត...">
-        </div>
-        <div id="admin-product-list" class="list-container compact-grid"></div>
-      </section>
-
-      <section class="panel">
-        <div class="list-toolbar">
-          <h2>📦 ការកម្ម៉ង់ថ្មីៗពីអតិថិជន</h2>
-          <div class="order-filter-pills">
-            <button type="button" class="pill-btn active" data-order-filter="all">ទាំងអស់</button>
-            <button type="button" class="pill-btn" data-order-filter="pending">រង់ចាំដឹក</button>
-            <button type="button" class="pill-btn" data-order-filter="completed">បានដឹករួច</button>
-          </div>
-        </div>
-        <div id="admin-order-list" class="list-container"></div>
-      </section>
     </div>
-  </div>
+  `).join("");
+}
 
-  <!-- ផ្ទាំងមើលរូបភាពវិក្កយបត្រ Payment Slip -->
-  <div id="slip-modal" class="slip-modal hidden">
-    <div class="slip-modal-card">
-      <div class="slip-modal-header">
-        <strong>វិក្កយបត្របង់ប្រាក់ (Payment Slip)</strong>
-        <button type="button" id="close-slip-modal" class="close-slip-btn">&times;</button>
+if (adminProdSearch) {
+  adminProdSearch.addEventListener("input", () => renderAdminProducts(latestProducts));
+}
+
+function renderAdminOrders(orders) {
+  latestOrders = orders;
+  statOrders.textContent = orders.length;
+  let totalCompletedRevenue = 0;
+
+  orders.forEach((o) => {
+    if (o.status === "completed") {
+      totalCompletedRevenue += Number(o.totalPrice || 0);
+    }
+  });
+  statRevenue.textContent = `$${totalCompletedRevenue.toFixed(2)}`;
+
+  const filteredOrders = activeOrderFilter === "all"
+    ? orders
+    : orders.filter((o) => (o.status || "pending") === activeOrderFilter);
+
+  if (filteredOrders.length === 0) {
+    adminOrderList.innerHTML = `<p style="font-size:0.85rem; color:#64748b;">មិនមានការកម្ម៉ង់ក្នុងផ្នែកនេះទេ។</p>`;
+    return;
+  }
+
+  adminOrderList.innerHTML = filteredOrders.map((o) => {
+    const itemsSummary = (o.items || []).map((i) => `${i.name} (x${i.qty})`).join(", ");
+    const tgHandle = o.telegramUsername || "គ្មាន";
+    const tgIdText = o.telegramUserId ? ` | TG ID: <code>${o.telegramUserId}</code>` : "";
+
+    return `
+      <div class="item-card">
+        <div class="item-card-header">
+          <div>
+            <h4>${o.customerName}</h4>
+            <span class="tg-pill">TG: ${tgHandle}</span>${tgIdText}
+          </div>
+          <span class="status-badge ${o.status === "completed" ? "status-completed" : "status-pending"}">
+            ${o.status === "completed" ? "បានដឹករួច" : "រង់ចាំដឹកជញ្ជូន"}
+          </span>
+        </div>
+        <div class="item-meta">
+          <strong>ឈុត៖</strong> ${itemsSummary}<br>
+          <strong>សរុប៖</strong> <span class="price-tag">$${Number(o.totalPrice).toFixed(2)}</span> | <strong>ការទូទាត់៖</strong> ${getPaymentLabel(o)}<br>
+          <strong>ទូរស័ព្ទ៖</strong> ${o.customerPhone}<br>
+          <strong>ទីតាំង៖</strong> ${o.customerAddress}
+        </div>
+        <div class="action-row">
+          ${o.paymentSlip ? `<button type="button" class="btn-sm btn-slip" onclick="viewOrderSlip('${o.id}')">មើលរូបភាព Slip</button>` : ""}
+          ${o.status !== "completed" ? `<button type="button" class="btn-sm btn-done" onclick="markCompleted('${o.id}')">បញ្ជាក់ថាបានដឹករួច</button>` : ""}
+          <button type="button" class="btn-sm btn-delete" onclick="deleteOrder('${o.id}')">លុប</button>
+        </div>
       </div>
-      <img id="admin-slip-full-img" src="" alt="Customer Payment Slip">
-    </div>
-  </div>
+    `;
+  }).join("");
+}
 
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="db.js"></script>
-  <script src="admin.js"></script>
-</body>
-</html>
+orderFilterBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    orderFilterBtns.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeOrderFilter = btn.dataset.orderFilter;
+    renderAdminOrders(latestOrders);
+  });
+});
+
+addProductForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const name = document.getElementById("prod-name").value.trim();
+  const price = parseFloat(document.getElementById("prod-price").value);
+  const portType = document.getElementById("prod-port").value;
+  const tag = document.getElementById("prod-tag").value.trim() || "ឈុតចាប់ផ្តើម";
+  const imageUrl = uploadedImageDataUrl || prodImageUrlInput.value.trim();
+  const items = document.getElementById("prod-items").value
+    .trim()
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  try {
+    if (editingProductId) {
+      await window.StoreDB.updateProduct(editingProductId, {
+        name,
+        price,
+        portType,
+        tag,
+        imageUrl,
+        items
+      });
+      resetProductForm();
+      alert("បានកែសម្រួលឈុតផលិតផលរួចរាល់!");
+    } else {
+      await window.StoreDB.addProduct({
+        name,
+        price,
+        portType,
+        tag,
+        imageUrl,
+        items,
+        active: true
+      });
+      resetProductForm();
+      alert("បានរក្សាទុកឈុតផលិតផលរួចរាល់!");
+    }
+  } catch (err) {
+    console.error("Save product failed:", err);
+    alert("មានបញ្ហាក្នុងការរក្សាទុក សូមពិនិត្យ Firebase Config ក្នុង db.js!");
+  }
+});
+
+window.toggleProduct = async function(id, currentActive) {
+  await window.StoreDB.toggleProductActive(id, currentActive);
+};
+
+window.deleteProduct = async function(id) {
+  if (!confirm("តើអ្នកពិតជាចង់លុបឈុតផលិតផលនេះមែនទេ?")) return;
+  if (editingProductId === id) resetProductForm();
+  await window.StoreDB.deleteProduct(id);
+};
+
+window.markCompleted = async function(id) {
+  await window.StoreDB.completeOrder(id);
+};
+
+window.deleteOrder = async function(id) {
+  if (!confirm("តើអ្នកចង់លុបកំណត់ត្រាកម្ម៉ង់នេះមែនទេ?")) return;
+  await window.StoreDB.deleteOrder(id);
+};
+
+window.StoreDB.subscribeProducts(renderAdminProducts, false);
+window.StoreDB.subscribeOrders(renderAdminOrders);
