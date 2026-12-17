@@ -1,19 +1,40 @@
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) tg.expand();
 
-const PRODUCTS_KEY = "CREATOR_GEAR_PRODUCTS_V1";
-const ORDERS_KEY = "CREATOR_GEAR_ORDERS_V1";
-const channel = new BroadcastChannel("creator_gear_sync");
+// កំណត់ URL របស់ Python Payment Server (bot_payment.py)
+const PYTHON_PAYMENT_API = "http://127.0.0.1:5000";
+
+const DEFAULT_KIT_IMAGE =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300">
+      <rect width="480" height="300" fill="#e2e8f0"/>
+      <rect x="185" y="88" width="110" height="78" rx="14" fill="#0284c7"/>
+      <polygon points="295,108 332,88 332,166 295,146" fill="#38bdf8"/>
+      <polygon points="228,108 258,127 228,146" fill="#ffffff"/>
+      <text x="240" y="205" text-anchor="middle" fill="#475569" font-size="16" font-weight="bold" font-family="sans-serif">Creator Starter Kit</text>
+    </svg>`
+  );
 
 let allProducts = [];
 let cart = [];
+let paymentSlipDataUrl = "";
+let currentAccountNumber = "012 345 678";
 
 const productListEl = document.getElementById("product-list");
+const searchInputEl = document.getElementById("search-input");
+const visibleCountEl = document.getElementById("visible-count");
 const filterBtns = document.querySelectorAll(".filter-btn");
 const cartBadge = document.getElementById("cart-badge");
 const floatingCartBar = document.getElementById("floating-cart-bar");
 const floatingCount = document.getElementById("floating-count");
 const floatingTotal = document.getElementById("floating-total");
+
+const imageLightbox = document.getElementById("image-lightbox");
+const closeLightboxBtn = document.getElementById("close-lightbox-btn");
+const lightboxImg = document.getElementById("lightbox-img");
+const lightboxTitle = document.getElementById("lightbox-title");
+const lightboxPrice = document.getElementById("lightbox-price");
 
 const cartModal = document.getElementById("cart-modal");
 const openCartBtn = document.getElementById("open-cart-btn");
@@ -24,24 +45,129 @@ const cartSummaryBox = document.getElementById("cart-summary-box");
 const cartGrandTotal = document.getElementById("cart-grand-total");
 const orderForm = document.getElementById("order-form");
 
+const paymentRadios = document.querySelectorAll('input[name="paymentMethod"]');
+const paymentOptionLabels = document.querySelectorAll(".payment-option");
+const khqrPaymentBox = document.getElementById("khqr-payment-box");
+const khqrBankBadge = document.getElementById("khqr-bank-badge");
+const khqrAmountDisplay = document.getElementById("khqr-amount-display");
+const khqrQrImg = document.getElementById("khqr-qr-img");
+const khqrAccountName = document.getElementById("khqr-account-name");
+const khqrAccountNumber = document.getElementById("khqr-account-number");
+const copyAccBtn = document.getElementById("copy-acc-btn");
+const paymentSlipFile = document.getElementById("payment-slip-file");
+const slipPreviewImg = document.getElementById("slip-preview-img");
+const khqrPaidConfirm = document.getElementById("khqr-paid-confirm");
+
 if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
   const user = tg.initDataUnsafe.user;
-  document.getElementById("customer-name").value = `${user.first_name || ""} ${user.last_name || ""}`.trim();
+  const nameInput = document.getElementById("customer-name");
+  if (nameInput && !nameInput.value) {
+    nameInput.value = `${user.first_name || ""} ${user.last_name || ""}`.trim();
+  }
 }
+
+copyAccBtn.addEventListener("click", async () => {
+  const cleanNum = currentAccountNumber.replace(/\s+/g, "");
+  try {
+    await navigator.clipboard.writeText(cleanNum);
+    copyAccBtn.textContent = "Copied!";
+    setTimeout(() => {
+      copyAccBtn.textContent = "Copy";
+    }, 1500);
+  } catch {
+    alert("លេខគណនី៖ " + currentAccountNumber);
+  }
+});
+
+paymentSlipFile.addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) {
+    paymentSlipDataUrl = "";
+    slipPreviewImg.classList.add("hidden");
+    return;
+  }
+  try {
+    paymentSlipDataUrl = await window.StoreDB.compressImageFile(file, 640, 0.7);
+    slipPreviewImg.src = paymentSlipDataUrl;
+    slipPreviewImg.classList.remove("hidden");
+    khqrPaidConfirm.checked = true;
+  } catch (err) {
+    console.error("Slip compress error:", err);
+    alert("មិនអាចអានរូបភាពវិក្កយបត្របានទេ សូមជ្រើសរូបភាពផ្សេង។");
+  }
+});
+
+window.openProductLightbox = function(productId) {
+  const prod = allProducts.find((p) => p.id === productId);
+  if (!prod) return;
+  const imgSrc = prod.imageUrl && prod.imageUrl.trim() ? prod.imageUrl.trim() : DEFAULT_KIT_IMAGE;
+  lightboxImg.src = imgSrc;
+  lightboxTitle.textContent = prod.name;
+  lightboxPrice.textContent = `$${Number(prod.price).toFixed(2)}`;
+  imageLightbox.classList.remove("hidden");
+};
+
+closeLightboxBtn.addEventListener("click", () => imageLightbox.classList.add("hidden"));
+imageLightbox.addEventListener("click", (e) => {
+  if (e.target === imageLightbox) imageLightbox.classList.add("hidden");
+});
+
+function getSelectedPaymentMethod() {
+  const checked = document.querySelector('input[name="paymentMethod"]:checked');
+  return checked ? checked.value : "KHQR";
+}
+
+async function fetchPythonPaymentDetails(totalPrice) {
+  const amountStr = `$${Number(totalPrice || 0).toFixed(2)}`;
+  khqrAmountDisplay.textContent = amountStr;
+
+  try {
+    const res = await fetch(`${PYTHON_PAYMENT_API}/api/payment-info`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: totalPrice })
+    });
+    const data = await res.json();
+    if (data && data.success) {
+      khqrBankBadge.textContent = data.bankName || "KHQR";
+      khqrAccountName.textContent = data.accountName || "";
+      currentAccountNumber = data.accountNumber || "";
+      khqrAccountNumber.textContent = currentAccountNumber;
+      khqrQrImg.src = data.qrImageUrl;
+    }
+  } catch (err) {
+    console.warn("Python payment API offline:", err);
+    khqrAccountName.textContent = "HOEUN LEANGHAK";
+    khqrAccountNumber.textContent = currentAccountNumber;
+  }
+}
+
+function syncPaymentUI(totalPrice) {
+  const method = getSelectedPaymentMethod();
+  paymentOptionLabels.forEach((label) => {
+    const input = label.querySelector("input");
+    label.classList.toggle("active", input && input.checked);
+  });
+
+  if (method === "KHQR") {
+    khqrPaymentBox.classList.remove("hidden");
+    fetchPythonPaymentDetails(totalPrice);
+  } else {
+    khqrPaymentBox.classList.add("hidden");
+    khqrPaidConfirm.checked = false;
+  }
+}
+
+paymentRadios.forEach((radio) => {
+  radio.addEventListener("change", () => {
+    const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    syncPaymentUI(totalPrice);
+  });
+});
 
 function getActiveFilter() {
   const activeBtn = document.querySelector(".filter-btn.active");
   return activeBtn ? activeBtn.dataset.filter : "all";
-}
-
-function loadProducts() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PRODUCTS_KEY)) || [];
-    allProducts = saved.filter((p) => p.active !== false);
-  } catch {
-    allProducts = [];
-  }
-  renderProducts(getActiveFilter());
 }
 
 function renderEmptyState(title, desc) {
@@ -61,38 +187,71 @@ function renderEmptyState(title, desc) {
 function getPortLabel(portType) {
   if (portType === "lightning") return "iPhone Lightning";
   if (portType === "type-c") return "Type-C";
-  return "ប្រើបានគ្រប់ទូរស័ព្ទ";
+  return "គ្រប់ទូរស័ព្ទ";
 }
 
 function renderProducts(filterType) {
-  const filtered = filterType === "all"
-    ? allProducts
-    : allProducts.filter((p) => p.portType === filterType || p.portType === "both");
+  const query = searchInputEl ? searchInputEl.value.trim().toLowerCase() : "";
+
+  const filtered = allProducts.filter((p) => {
+    const matchPort =
+      filterType === "all" || p.portType === filterType || p.portType === "both";
+    if (!matchPort) return false;
+    if (!query) return true;
+
+    const inName = (p.name || "").toLowerCase().includes(query);
+    const inTag = (p.tag || "").toLowerCase().includes(query);
+    const inItems = (p.items || []).some((it) => it.toLowerCase().includes(query));
+    return inName || inTag || inItems;
+  });
+
+  if (visibleCountEl) {
+    visibleCountEl.textContent = `${filtered.length} ឈុត`;
+  }
 
   if (filtered.length === 0) {
     renderEmptyState(
-      "មិនទាន់មានឈុតផលិតផលនៅឡើយទេ",
-      "សូមបើកទំព័រ admin.html ដើម្បីបន្ថែមឈុតផលិតផលដំបូងរបស់អ្នក។"
+      "រកមិនឃើញឈុតផលិតផលទេ",
+      "សូមសាកល្បងស្វែងរកពាក្យផ្សេង ឬបន្ថែមឈុតផលិតផលក្នុង admin.html។"
     );
     return;
   }
 
-  productListEl.innerHTML = filtered.map((product) => `
-    <div class="product-card">
-      <div class="card-top">
-        <span class="product-badge">${product.tag || "ឈុតចាប់ផ្តើម"}</span>
-        <span class="port-label">${getPortLabel(product.portType)}</span>
+  productListEl.innerHTML = filtered.map((product) => {
+    const imgSrc = product.imageUrl && product.imageUrl.trim()
+      ? product.imageUrl.trim()
+      : DEFAULT_KIT_IMAGE;
+
+    return `
+      <div class="product-card">
+        <div class="product-image-wrap" onclick="openProductLightbox('${product.id}')">
+          <img src="${imgSrc}" alt="${product.name}" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_KIT_IMAGE}';">
+          <div class="image-overlay-badges">
+            <span class="product-badge">${product.tag || "ឈុតចាប់ផ្តើម"}</span>
+            <span class="port-label">${getPortLabel(product.portType)}</span>
+          </div>
+          <span class="zoom-hint">ចុចមើលរូបធំ</span>
+        </div>
+
+        <div class="product-body">
+          <h3 class="product-title">${product.name}</h3>
+          <ul class="product-items">
+            ${(product.items || []).map((item) => `<li>${item}</li>`).join("")}
+          </ul>
+          <div class="product-footer">
+            <span class="product-price">$${Number(product.price).toFixed(2)}</span>
+            <button type="button" class="add-cart-btn" onclick="addToCart('${product.id}')">+ ចូលកន្ត្រក</button>
+          </div>
+        </div>
       </div>
-      <h3 class="product-title">${product.name}</h3>
-      <ul class="product-items">
-        ${(product.items || []).map((item) => `<li>${item}</li>`).join("")}
-      </ul>
-      <div class="product-footer">
-        <span class="product-price">$${Number(product.price).toFixed(2)}</span>
-        <button type="button" class="add-cart-btn" onclick="addToCart('${product.id}')">+ ចូលកន្ត្រក</button>
-      </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
+}
+
+if (searchInputEl) {
+  searchInputEl.addEventListener("input", () => {
+    renderProducts(getActiveFilter());
+  });
 }
 
 filterBtns.forEach((btn) => {
@@ -115,6 +274,9 @@ window.addToCart = function(productId) {
       id: product.id,
       name: product.name,
       price: Number(product.price),
+      imageUrl: product.imageUrl && product.imageUrl.trim()
+        ? product.imageUrl.trim()
+        : DEFAULT_KIT_IMAGE,
       qty: 1
     });
   }
@@ -162,9 +324,12 @@ function updateCartUI() {
   } else {
     cartItemsContainer.innerHTML = cart.map((item) => `
       <div class="cart-item">
-        <div class="cart-item-details">
-          <h4>${item.name}</h4>
-          <span>$${(item.price * item.qty).toFixed(2)} ($${item.price.toFixed(2)}/ឈុត)</span>
+        <div class="cart-item-left">
+          <img src="${item.imageUrl || DEFAULT_KIT_IMAGE}" alt="${item.name}" class="cart-thumb" onerror="this.onerror=null;this.src='${DEFAULT_KIT_IMAGE}';">
+          <div class="cart-item-details">
+            <h4>${item.name}</h4>
+            <span>$${(item.price * item.qty).toFixed(2)} ($${item.price.toFixed(2)}/ឈុត)</span>
+          </div>
         </div>
         <div class="qty-controls">
           <button type="button" class="qty-btn" onclick="updateQty('${item.id}', -1)">-</button>
@@ -176,6 +341,7 @@ function updateCartUI() {
 
     cartGrandTotal.textContent = `$${totalPrice.toFixed(2)}`;
     cartSummaryBox.classList.remove("hidden");
+    syncPaymentUI(totalPrice);
   }
 }
 
@@ -193,48 +359,78 @@ closeCartModalBtn.addEventListener("click", () => {
   cartModal.classList.add("hidden");
 });
 
-orderForm.addEventListener("submit", (e) => {
+orderForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (cart.length === 0) return;
+
+  const paymentMethod = getSelectedPaymentMethod();
+  if (paymentMethod === "KHQR" && !khqrPaidConfirm.checked) {
+    alert("សូមធីកបញ្ជាក់ថាអ្នកបានទូទាត់ប្រាក់រួចរាល់ ឬជ្រើសរើសបង់ពេលដល់ដៃ (COD)។");
+    return;
+  }
+
+  const submitBtn = orderForm.querySelector(".submit-btn");
+  submitBtn.disabled = true;
+  submitBtn.textContent = "កំពុងបញ្ជូន...";
 
   const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
 
   const orderData = {
-    id: "ord_" + Date.now(),
     items: [...cart],
     totalPrice,
     customerName: document.getElementById("customer-name").value.trim(),
     customerPhone: document.getElementById("customer-phone").value.trim(),
     customerAddress: document.getElementById("customer-address").value.trim(),
-    paymentMethod: document.getElementById("payment-method").value,
+    paymentMethod,
+    paymentStatus: paymentMethod === "KHQR" ? "paid_confirmed" : "cod_pending",
+    paymentSlip: paymentMethod === "KHQR" ? paymentSlipDataUrl : "",
     telegramUsername: tgUser && tgUser.username ? `@${tgUser.username}` : "គ្មាន",
-    status: "pending",
-    createdAt: new Date().toISOString()
+    telegramUserId: tgUser && tgUser.id ? tgUser.id : null
   };
 
-  const existingOrders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || [];
-  existingOrders.unshift(orderData);
-  localStorage.setItem(ORDERS_KEY, JSON.stringify(existingOrders));
-  channel.postMessage({ type: "ORDERS_UPDATED" });
+  try {
+    // 1. រក្សាទុកចូល Firestore
+    await window.StoreDB.createOrder(orderData);
 
-  alert("ការកម្ម៉ង់របស់អ្នកបានជោគជ័យ! ទិន្នន័យត្រូវបានបញ្ជូនទៅ Admin ហើយ។");
-  cart = [];
-  updateCartUI();
-  cartModal.classList.add("hidden");
-  orderForm.reset();
+    // 2. បញ្ជូនទៅ Python Backend (bot_payment.py) ដើម្បីផ្ញើសារ & រូប Slip ចូល Telegram Admin
+    try {
+      await fetch(`${PYTHON_PAYMENT_API}/api/submit-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(orderData)
+      });
+    } catch (pyErr) {
+      console.warn("Python backend unreachable:", pyErr);
+    }
+
+    if (tg && tg.showAlert) {
+      tg.showAlert("ការកម្ម៉ង់របស់អ្នកបានជោគជ័យ! ក្រុមការងារនឹងទាក់ទងទៅអ្នកឆាប់ៗនេះ។");
+    } else {
+      alert("ការកម្ម៉ង់របស់អ្នកបានជោគជ័យ!");
+    }
+
+    cart = [];
+    paymentSlipDataUrl = "";
+    slipPreviewImg.classList.add("hidden");
+    khqrPaidConfirm.checked = false;
+    updateCartUI();
+    cartModal.classList.add("hidden");
+    orderForm.reset();
+  } catch (err) {
+    console.error("Create order failed:", err);
+    alert("មានបញ្ហាក្នុងការបញ្ជូន សូមព្យាយាមម្តងទៀត។");
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "បញ្ជាក់ការកម្ម៉ង់ឥឡូវនេះ";
+  }
 });
 
-channel.onmessage = (event) => {
-  if (event.data && event.data.type === "PRODUCTS_UPDATED") {
-    loadProducts();
+window.StoreDB.subscribeProducts((items, err) => {
+  if (err && items.length === 0) {
+    renderEmptyState("បញ្ហាទាញទិន្នន័យ", "សូមពិនិត្យការកំណត់ Database ក្នុង db.js។");
+    return;
   }
-};
-
-window.addEventListener("storage", (event) => {
-  if (event.key === PRODUCTS_KEY) {
-    loadProducts();
-  }
-});
-
-loadProducts();
+  allProducts = items;
+  renderProducts(getActiveFilter());
+}, true);
