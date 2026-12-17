@@ -47,7 +47,7 @@ function writeLocal(key, data) {
   syncChannel.postMessage({ key });
 }
 
-function compressImageFile(file, maxWidth = 720, quality = 0.72) {
+function compressImageFile(file, maxWidth = 640, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (event) => {
