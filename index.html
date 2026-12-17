@@ -15,7 +15,7 @@
     <nav class="navbar">
       <div class="brand">
         <div class="logo-box">
-          <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect x="2" y="6" width="20" height="20" rx="6" fill="url(#logoGrad)"/>
             <path d="M22 12.5L29 8.5V23.5L22 19.5V12.5Z" fill="#38BDF8"/>
             <polygon points="10,11 17,16 10,21" fill="#FFFFFF"/>
@@ -29,12 +29,12 @@
         </div>
         <div class="brand-text">
           <span class="brand-name">CREATOR GEAR</span>
-          <span class="brand-sub">សម្ភារៈថតវីដេអូសម្រាប់អ្នកថ្មី</span>
+          <span class="brand-sub" id="tg-detected-badge">កំពុងពិនិត្យគណនី Telegram...</span>
         </div>
       </div>
 
       <button type="button" id="open-cart-btn" class="cart-icon-btn" aria-label="កន្ត្រកទំនិញ">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="9" cy="21" r="1"></circle>
           <circle cx="20" cy="21" r="1"></circle>
           <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
@@ -47,7 +47,7 @@
       <div class="hero-content">
         <span class="hero-pill">Starter Kits</span>
         <h1>ចំណាយតិច ថតវីដេអូច្បាស់ដូចអ្នកអាជីព</h1>
-        <p>ចុចលើរូបភាពដើម្បីមើលសម្ភារៈឱ្យច្បាស់ រួចជ្រើសរើសឈុតដែលត្រូវនឹងទូរស័ព្ទរបស់អ្នក</p>
+        <p>ចុចលើរូបភាពដើម្បីពង្រីកមើល រួចជ្រើសរើសឈុតដែលត្រូវនឹងទូរស័ព្ទរបស់អ្នក</p>
       </div>
     </section>
 
@@ -69,6 +69,10 @@
     </section>
 
     <main id="product-list" class="product-grid"></main>
+
+    <footer class="app-footer">
+      Copyright LEANGHAKSHOP
+    </footer>
   </div>
 
   <!-- របារកន្ត្រកទំនិញខាងក្រោម -->
@@ -80,7 +84,7 @@
     <button type="button" id="view-cart-btn" class="floating-cart-btn">បន្តទៅទូទាត់ &rarr;</button>
   </div>
 
-  <!-- ផ្ទាំងពង្រីកមើលរូបភាពទំនិញពេញអេក្រង់ -->
+  <!-- ផ្ទាំងពង្រីកមើលរូបភាពទំនិញ -->
   <div id="image-lightbox" class="lightbox hidden">
     <div class="lightbox-card">
       <button type="button" id="close-lightbox-btn" class="lightbox-close">&times;</button>
@@ -92,11 +96,11 @@
     </div>
   </div>
 
-  <!-- ផ្ទាំងកន្ត្រកទំនិញ និងការទូទាត់ -->
+  <!-- ផ្ទាំងកន្ត្រកទំនិញ និងការទូទាត់ KHQR -->
   <div id="cart-modal" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h2>កន្ត្រកទំនិញ និងការទូទាត់</h2>
+        <h2>កន្ត្រកទំនិញ និងការទូទាត់ KHQR</h2>
         <button type="button" id="close-cart-modal" class="close-btn">&times;</button>
       </div>
 
@@ -109,64 +113,79 @@
         </div>
 
         <form id="order-form">
+          <div class="tg-account-banner" id="tg-account-banner">
+            <span>គណនី Telegram ដែលចាប់បាន៖</span>
+            <strong id="tg-account-display">@guest (ID: មិនមាន)</strong>
+          </div>
+
           <div class="form-group">
             <label for="customer-name">ឈ្មោះអ្នកទទួល *</label>
             <input type="text" id="customer-name" required placeholder="បញ្ចូលឈ្មោះរបស់អ្នក">
           </div>
 
           <div class="form-group">
-            <label for="customer-phone">លេខទូរស័ព្ទ (Telegram / តេបាន) *</label>
+            <label for="customer-telegram">គណនី Telegram (@username) *</label>
+            <input type="text" id="customer-telegram" required placeholder="@username ឬ លេខទូរស័ព្ទ Telegram">
+          </div>
+
+          <div class="form-group">
+            <label for="customer-phone">លេខទូរស័ព្ទទំនាក់ទំនង *</label>
             <input type="tel" id="customer-phone" required placeholder="ឧទាហរណ៍៖ 012 345 678">
           </div>
 
           <div class="form-group">
-            <label for="customer-address">ទីតាំងដឹកជញ្ជូន (ខេត្ត/ក្រុង ឬ អាសយដ្ឋាន) *</label>
+            <label for="customer-address">ទីតាំងដឹកជញ្ជូន *</label>
             <textarea id="customer-address" rows="2" required placeholder="ឧទាហរណ៍៖ ភ្នំពេញ, ស្ទឹងមានជ័យ..."></textarea>
           </div>
 
-          <div class="form-group">
-            <label>ជ្រើសរើសវិធីសាស្ត្រទូទាត់ *</label>
-            <div class="payment-options">
-              <label class="payment-option active">
-                <input type="radio" name="paymentMethod" value="KHQR" checked>
-                <span>ស្កេន KHQR / វេរលុយ</span>
-              </label>
-              <label class="payment-option">
-                <input type="radio" name="paymentMethod" value="COD">
-                <span>បង់ពេលដល់ដៃ (COD)</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- ប្រអប់ព័ត៌មានទូទាត់ KHQR / Bank ដែលទាញពី Python Backend -->
-          <div id="khqr-payment-box" class="khqr-box">
-            <div class="khqr-header">
-              <span id="khqr-bank-badge" class="khqr-badge">KHQR / ABA PAY</span>
-              <strong id="khqr-amount-display" class="khqr-amount">$0.00</strong>
+          <!-- ប័ណ្ណ KHQR ស្តាយកម្ពុជា + រាប់ថយក្រោយ ៥ នាទី + Auto-Check -->
+          <div id="khqr-payment-box" class="khqr-wrapper">
+            <div class="khqr-top-bar">
+              <span id="khqr-bank-badge" class="khqr-pill-tag">KHQR • BAKONG</span>
+              <span id="khqr-timer-badge" class="khqr-timer">05:00</span>
             </div>
 
-            <div class="khqr-body">
-              <img id="khqr-qr-img" src="" alt="KHQR Payment" class="khqr-img">
-              <div class="khqr-info">
-                <p><strong>ឈ្មោះគណនី៖</strong> <span id="khqr-account-name">កំពុងផ្ទុក...</span></p>
-                <div class="acc-copy-row">
-                  <span><strong>លេខគណនី៖</strong> <span id="khqr-account-number">...</span></span>
-                  <button type="button" id="copy-acc-btn" class="copy-acc-btn">Copy</button>
-                </div>
-                <p class="khqr-note">ស្កេន QR ឬ Copy លេខគណនីខាងលើដើម្បីផ្ទេរប្រាក់ រួចភ្ជាប់រូបភាពវិក្កយបត្រខាងក្រោម។</p>
+            <div class="khqr-card-cam">
+              <div class="khqr-card-header">
+                <span class="khqr-logo-word">KHQR</span>
+              </div>
+
+              <div class="khqr-merchant-block">
+                <p id="khqr-account-name" class="khqr-merchant-name">HOEUN LEANGHAK</p>
+                <p class="khqr-merchant-amount">
+                  <span id="khqr-amount-display">$0.00</span>
+                  <small>USD</small>
+                </p>
+              </div>
+
+              <div class="khqr-dashed-divider"></div>
+
+              <div class="khqr-qr-stage">
+                <img id="khqr-qr-img" src="" alt="KHQR Payment" class="khqr-qr-img">
               </div>
             </div>
 
+            <div class="khqr-meta-footer">
+              <div class="acc-copy-row">
+                <span><strong>លេខគណនី៖</strong> <span id="khqr-account-number">012 345 678</span></span>
+                <button type="button" id="copy-acc-btn" class="copy-acc-btn">Copy</button>
+              </div>
+              <div class="khqr-tran-row">
+                <span id="khqr-tran-label" class="khqr-tran">កូដ៖ ...</span>
+                <button type="button" id="regenerate-qr-btn" class="regen-qr-btn">↻ បង្កើត QR ថ្មី</button>
+              </div>
+            </div>
+
+            <div id="auto-check-status-box" class="auto-check-box checking">
+              <span class="spinner-dot"></span>
+              <span id="auto-check-text">កំពុង Check ការទូទាត់ KHQR ស្វ័យប្រវត្តិ (សុពលភាព ៥ នាទី)...</span>
+            </div>
+
             <div class="slip-upload-box">
-              <label for="payment-slip-file" class="slip-label">ភ្ជាប់រូបភាពវិក្កយបត្របង់ប្រាក់ (Payment Slip)</label>
+              <label for="payment-slip-file" class="slip-label">ភ្ជាប់រូបភាពវិក្កយបត្រ (ជាជម្រើស)</label>
               <input type="file" id="payment-slip-file" accept="image/*">
               <img id="slip-preview-img" src="" alt="Payment Slip Preview" class="slip-preview hidden">
             </div>
-
-            <label class="confirm-paid-row">
-              <input type="checkbox" id="khqr-paid-confirm">
-              <span>ខ្ញុំបានធ្វើការទូទាត់ប្រាក់រួចរាល់ហើយ</span>
-            </label>
           </div>
 
           <button type="submit" class="submit-btn">បញ្ជាក់ការកម្ម៉ង់ឥឡូវនេះ</button>
