@@ -22,7 +22,7 @@
         </div>
         <div>
           <h1>CREATOR GEAR ADMIN</h1>
-          <p>គ្រប់គ្រងឈុតផលិតផល និងការកម្ម៉ង់</p>
+          <p>គ្រប់គ្រងឈុតផលិតផល រូបភាព ការទូទាត់ និងការកម្ម៉ង់</p>
         </div>
       </div>
       <a href="index.html" target="_blank" class="preview-link">បើកមើលហាង &rarr;</a>
@@ -45,7 +45,7 @@
 
     <div class="main-grid">
       <section class="panel">
-        <h2>+ បន្ថែមឈុតផលិតផលថ្មី</h2>
+        <h2 id="form-panel-title">+ បន្ថែមឈុតផលិតផលថ្មី</h2>
         <form id="add-product-form">
           <div class="form-group">
             <label for="prod-name">ឈ្មោះឈុតផលិតផល *</label>
@@ -55,7 +55,7 @@
           <div class="form-row">
             <div class="form-group">
               <label for="prod-price">តម្លៃលក់ ($) *</label>
-              <input type="number" id="prod-price" step="0.01" required placeholder="15.00">
+              <input type="number" id="prod-price" step="0.01" min="0" required placeholder="15.00">
             </div>
 
             <div class="form-group">
@@ -73,27 +73,65 @@
             <input type="text" id="prod-tag" placeholder="ឧទាហរណ៍៖ ពេញនិយម / ចំណាយតិច">
           </div>
 
+          <!-- ផ្នែកដាក់រូបភាពទំនិញស្អាត + Live Preview -->
+          <div class="form-group image-upload-panel">
+            <label>រូបភាពទំនិញ (ជ្រើសរើសពីម៉ាស៊ីន ឬ ដាក់ Link URL)</label>
+            <input type="file" id="prod-image-file" accept="image/*" class="file-input">
+            <input type="url" id="prod-image" placeholder="ឬ បិទភ្ជាប់ Link រូបភាព (https://...)" style="margin-top:8px;">
+            <div id="prod-image-preview-box" class="image-preview-box hidden">
+              <img id="prod-image-preview" src="" alt="Preview">
+              <button type="button" id="clear-prod-image-btn" class="clear-img-btn">លុបរូបភាព</button>
+            </div>
+          </div>
+
           <div class="form-group">
             <label for="prod-items">បញ្ជីសម្ភារៈក្នុងឈុត (សរសេរ ១ មុខ ក្នុង ១ បន្ទាត់) *</label>
             <textarea id="prod-items" rows="4" required placeholder="ភ្លើង Ring Light 26cm&#10;Mic ឥតខ្សែ 1 ឈុត&#10;ជើងទម្រទូរស័ព្ទ"></textarea>
           </div>
 
-          <button type="submit" class="primary-btn">រក្សាទុកឈុតផលិតផល</button>
+          <div class="form-actions-inline">
+            <button type="submit" id="save-product-btn" class="primary-btn">រក្សាទុកឈុតផលិតផល</button>
+            <button type="button" id="cancel-edit-btn" class="secondary-btn hidden">បោះបង់ការកែ</button>
+          </div>
         </form>
 
         <hr class="divider">
 
-        <h3>បញ្ជីឈុតផលិតផលក្នុងស្តុក</h3>
+        <div class="list-toolbar">
+          <h3>បញ្ជីឈុតផលិតផលក្នុងស្តុក</h3>
+          <input type="search" id="admin-prod-search" class="mini-search" placeholder="ស្វែងរកឈ្មោះឈុត...">
+        </div>
         <div id="admin-product-list" class="list-container"></div>
       </section>
 
       <section class="panel">
-        <h2>📦 ការកម្ម៉ង់ថ្មីៗពីអតិថិជន</h2>
+        <div class="list-toolbar">
+          <h2>📦 ការកម្ម៉ង់ថ្មីៗពីអតិថិជន</h2>
+          <div class="order-filter-pills">
+            <button type="button" class="pill-btn active" data-order-filter="all">ទាំងអស់</button>
+            <button type="button" class="pill-btn" data-order-filter="pending">រង់ចាំដឹក</button>
+            <button type="button" class="pill-btn" data-order-filter="completed">បានដឹករួច</button>
+          </div>
+        </div>
         <div id="admin-order-list" class="list-container"></div>
       </section>
     </div>
   </div>
 
+  <!-- ផ្ទាំងមើលរូបភាពវិក្កយបត្រ Payment Slip របស់ភ្ញៀវ -->
+  <div id="slip-modal" class="slip-modal hidden">
+    <div class="slip-modal-card">
+      <div class="slip-modal-header">
+        <strong>វិក្កយបត្របង់ប្រាក់ (Payment Slip)</strong>
+        <button type="button" id="close-slip-modal" class="close-slip-btn">&times;</button>
+      </div>
+      <img id="admin-slip-full-img" src="" alt="Customer Payment Slip">
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="db.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>
