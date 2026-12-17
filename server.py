@@ -20,18 +20,80 @@ ADMIN_SECRET = os.environ.get("ADMIN_SECRET", "change-this-admin-key")
 khqr = KHQR(BAKONG_TOKEN)
 
 # Database គំរូក្នុង Memory (សម្រាប់ Production គួរប្រើ SQLite / PostgreSQL / Firebase)
+# ដាក់ទំនិញឌីជីថល (Presets, Fonts, SFX) និងគណនីគំរូ ដើម្បីឱ្យហាងមានទំនិញលក់ភ្លាមៗ
 PLANS = {
-    "capcut_1m": {"id": "capcut_1m", "name": "CapCut Pro 1 ខែ", "price_usd": 3.50, "stock": []},
-    "capcut_3m": {"id": "capcut_3m", "name": "CapCut Pro 3 ខែ", "price_usd": 9.00, "stock": []},
-    "capcut_1y": {"id": "capcut_1y", "name": "CapCut Pro 1 ឆ្នាំ", "price_usd": 28.00, "stock": []}
+    "capcut_1m": {
+        "id": "capcut_1m",
+        "name": "CapCut Pro 1 ខែ (គណនីឯកជន)",
+        "price_usd": 3.50,
+        "stock": [
+            "Email: pro_demo1@capcutkh.com | Pass: VIP@2026 (គណនីតេស្ត)",
+            "Email: pro_demo2@capcutkh.com | Pass: VIP@2026 (គណនីតេស្ត)",
+        ],
+    },
+    "capcut_3m": {
+        "id": "capcut_3m",
+        "name": "CapCut Pro 3 ខែ",
+        "price_usd": 9.00,
+        "stock": [
+            "Email: pro3m_demo@capcutkh.com | Pass: VIP3M@2026 (គណនីតេស្ត)",
+        ],
+    },
+    "capcut_1y": {
+        "id": "capcut_1y",
+        "name": "CapCut Pro 1 ឆ្នាំ",
+        "price_usd": 28.00,
+        "stock": [],
+    },
+    "preset_pack": {
+        "id": "preset_pack",
+        "name": "ឈុត Color Grading & LUTs (50+ Presets)",
+        "price_usd": 1.50,
+        "stock": [
+            "Link Download: https://drive.google.com/drive/folders/preset-pack-kh",
+            "Link Download: https://drive.google.com/drive/folders/preset-pack-kh",
+            "Link Download: https://drive.google.com/drive/folders/preset-pack-kh",
+            "Link Download: https://drive.google.com/drive/folders/preset-pack-kh",
+            "Link Download: https://drive.google.com/drive/folders/preset-pack-kh",
+        ],
+    },
+    "khmer_fonts": {
+        "id": "khmer_fonts",
+        "name": "កញ្ចប់ពុម្ពអក្សរខ្មែរស្អាតៗ 100+ Fonts",
+        "price_usd": 2.00,
+        "stock": [
+            "Link Download: https://drive.google.com/drive/folders/khmer-fonts-pro",
+            "Link Download: https://drive.google.com/drive/folders/khmer-fonts-pro",
+            "Link Download: https://drive.google.com/drive/folders/khmer-fonts-pro",
+            "Link Download: https://drive.google.com/drive/folders/khmer-fonts-pro",
+            "Link Download: https://drive.google.com/drive/folders/khmer-fonts-pro",
+        ],
+    },
+    "sfx_pack": {
+        "id": "sfx_pack",
+        "name": "កញ្ចប់ Sound Effects & Viral Overlays",
+        "price_usd": 1.00,
+        "stock": [
+            "Link Download: https://drive.google.com/drive/folders/viral-sfx-pack",
+            "Link Download: https://drive.google.com/drive/folders/viral-sfx-pack",
+            "Link Download: https://drive.google.com/drive/folders/viral-sfx-pack",
+            "Link Download: https://drive.google.com/drive/folders/viral-sfx-pack",
+            "Link Download: https://drive.google.com/drive/folders/viral-sfx-pack",
+        ],
+    },
 }
+
 SALES_HISTORY = []
 PROCESSED_MD5 = set()
 
 
 def send_telegram_message(chat_id: int, text: str):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    requests.post(url, json={"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}, timeout=10)
+    requests.post(
+        url,
+        json={"chat_id": chat_id, "text": text, "parse_mode": "Markdown"},
+        timeout=10,
+    )
 
 
 def qr_to_base64_png(qr_string: str) -> str:
@@ -49,7 +111,7 @@ def get_plans():
             "id": p["id"],
             "name": p["name"],
             "price_usd": p["price_usd"],
-            "stock": len(p["stock"])
+            "stock": len(p["stock"]),
         }
         for p in PLANS.values()
     ]
@@ -79,7 +141,7 @@ def create_khqr():
         phone_number="85512345678",
         bill_number=bill_number,
         terminal_label="MiniApp",
-        static=False
+        static=False,
     )
     md5_hash = khqr.generate_md5(qr_string)
 
@@ -87,7 +149,7 @@ def create_khqr():
         "bill_number": bill_number,
         "md5": md5_hash,
         "qr_string": qr_string,
-        "qr_image_base64": qr_to_base64_png(qr_string)
+        "qr_image_base64": qr_to_base64_png(qr_string),
     })
 
 
@@ -113,7 +175,7 @@ def verify_payment():
     if not plan or len(plan["stock"]) == 0:
         send_telegram_message(
             int(chat_id),
-            f"ទូទាត់ជោគជ័យ (Bill: `{bill_number}`) ប៉ុន្តែស្តុកអស់បណ្តោះអាសន្ន។ សូមទាក់ទង Admin។"
+            f"ទូទាត់ជោគជ័យ (Bill: `{bill_number}`) ប៉ុន្តែស្តុកអស់បណ្តោះអាសន្ន។ សូមទាក់ទង Admin។",
         )
         return jsonify({"paid": True})
 
@@ -126,7 +188,7 @@ def verify_payment():
         "plan_name": plan["name"],
         "price_usd": plan["price_usd"],
         "account": account,
-        "timestamp": int(time.time())
+        "timestamp": int(time.time()),
     })
 
     send_telegram_message(
@@ -135,8 +197,8 @@ def verify_payment():
         f"• លេខវិក្កយបត្រ៖ `{bill_number}`\n"
         f"• កញ្ចប់៖ *{plan['name']}*\n"
         f"• តម្លៃ៖ *${plan['price_usd']:.2f}*\n\n"
-        f"*គណនី CapCut Pro របស់អ្នក៖*\n`{account}`\n\n"
-        f"អរគុណសម្រាប់ការទិញ!"
+        f"*គណនី / តំណភ្ជាប់របស់អ្នក៖*\n`{account}`\n\n"
+        f"អរគុណសម្រាប់ការទិញ!",
     )
 
     return jsonify({"paid": True})
@@ -164,7 +226,7 @@ def admin_overview():
     return jsonify({
         "plans": list(PLANS.values()),
         "sales": SALES_HISTORY,
-        "total_revenue_usd": total_revenue
+        "total_revenue_usd": total_revenue,
     })
 
 
@@ -203,7 +265,7 @@ def admin_upsert_plan():
         "id": plan_id,
         "name": name,
         "price_usd": price_usd,
-        "stock": existing_stock
+        "stock": existing_stock,
     }
     return jsonify({"ok": True, "plan": PLANS[plan_id]})
 
