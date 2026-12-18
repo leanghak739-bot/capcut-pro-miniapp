@@ -2,7 +2,7 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 if (tg) tg.expand();
 
 const PYTHON_PAYMENT_API = "https://creator-gear-miniapp.onrender.com";
-const SELLER_TG_BOT = "LEANGHAKSHOP_bot";
+const SELLER_TG_BOT = "https://t.me/hoeunleanghakk";
 const QR_EXPIRY_SECONDS = 5 * 60;
 const SUCCESS_MODAL_SECONDS = 10;
 const WISHLIST_KEY = "LEANGHAKSHOP_WISHLIST_V1";
