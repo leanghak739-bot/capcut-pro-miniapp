@@ -15,16 +15,10 @@
     <nav class="navbar">
       <div class="brand">
         <div class="logo-box">
-          <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="2" y="6" width="20" height="20" rx="6" fill="url(#logoGrad)"/>
+          <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+            <rect x="2" y="6" width="20" height="20" rx="6" fill="#0284c7"/>
             <path d="M22 12.5L29 8.5V23.5L22 19.5V12.5Z" fill="#38BDF8"/>
             <polygon points="10,11 17,16 10,21" fill="#FFFFFF"/>
-            <defs>
-              <linearGradient id="logoGrad" x1="2" y1="6" x2="22" y2="26" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#0284C7"/>
-                <stop offset="1" stop-color="#2563EB"/>
-              </linearGradient>
-            </defs>
           </svg>
         </div>
         <div class="brand-text">
@@ -33,23 +27,30 @@
         </div>
       </div>
 
-      <button type="button" id="open-cart-btn" class="cart-icon-btn" aria-label="កន្ត្រកទំនិញ">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="9" cy="21" r="1"></circle>
-          <circle cx="20" cy="21" r="1"></circle>
-          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-        </svg>
-        <span id="cart-badge" class="cart-badge hidden">0</span>
-      </button>
+      <div class="nav-actions">
+        <button type="button" id="open-wishlist-btn" class="nav-pill-btn">♥ <span id="wishlist-count">0</span></button>
+        <button type="button" id="open-orders-btn" class="nav-pill-btn">Orders</button>
+        <button type="button" id="open-cart-btn" class="cart-icon-btn" aria-label="កន្ត្រកទំនិញ">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          <span id="cart-badge" class="cart-badge hidden">0</span>
+          <span id="nav-cart-subtotal" class="nav-subtotal hidden">$0.00</span>
+        </button>
+      </div>
     </nav>
 
     <section class="hero-banner">
       <div class="hero-content">
-        <span class="hero-pill">Starter Kits</span>
+        <span class="hero-pill">Starter Kits & Bundles</span>
         <h1>ចំណាយតិច ថតវីដេអូច្បាស់ដូចអ្នកអាជីព</h1>
-        <p>ចុចលើរូបភាពដើម្បីពង្រីកមើល រួចជ្រើសរើសឈុតដែលត្រូវនឹងទូរស័ព្ទរបស់អ្នក</p>
+        <p>ចុចលើរូបភាពដើម្បីមើលលម្អិត រួចជ្រើសរើសឈុត ឬ Bundle ពិសេសសម្រាប់ទូរស័ព្ទរបស់អ្នក</p>
       </div>
     </section>
+
+    <section class="combo-strip" id="combo-strip"></section>
 
     <section class="filter-section">
       <div class="search-box">
@@ -57,25 +58,35 @@
       </div>
 
       <div class="section-header-row">
-        <span class="section-title">ប្រភេទរន្ធសាកទូរស័ព្ទ</span>
+        <span class="section-title">ភាពឆបគ្នា (Compatibility)</span>
         <span id="visible-count" class="visible-count">0 ឈុត</span>
       </div>
 
       <div class="filter-buttons">
         <button type="button" class="filter-btn active" data-filter="all">ទាំងអស់</button>
         <button type="button" class="filter-btn" data-filter="lightning">iPhone (Lightning)</button>
-        <button type="button" class="filter-btn" data-filter="type-c">Type-C (iPhone 15+/Android)</button>
+        <button type="button" class="filter-btn" data-filter="type-c">Type-C</button>
+        <button type="button" class="filter-btn" data-filter="bluetooth">Bluetooth / Wireless</button>
+        <button type="button" class="filter-btn" data-filter="hot-shoe">Camera Hot-shoe</button>
+        <button type="button" class="filter-btn" data-filter="tripod-mount">Tripod Mount</button>
       </div>
     </section>
 
     <main id="product-list" class="product-grid"></main>
 
     <footer class="app-footer">
-      Copyright LEANGHAKSHOP
+      <div class="footer-links">
+        <button type="button" class="footer-link-btn" data-policy="warranty">Warranty / ការធានា</button>
+        <span>•</span>
+        <button type="button" class="footer-link-btn" data-policy="return">Return Policy</button>
+        <span>•</span>
+        <a id="footer-support-link" href="https://t.me/LEANGHAKSHOP_bot" target="_blank" rel="noopener">Support</a>
+      </div>
+      <div>Copyright LEANGHAKSHOP</div>
     </footer>
   </div>
 
-  <!-- របារកន្ត្រកទំនិញខាងក្រោម -->
+  <!-- Floating Cart Bar -->
   <div id="floating-cart-bar" class="floating-cart hidden">
     <div class="floating-cart-info">
       <span id="floating-count">0 ឈុតក្នុងកន្ត្រក</span>
@@ -84,19 +95,49 @@
     <button type="button" id="view-cart-btn" class="floating-cart-btn">បន្តទៅទូទាត់ &rarr;</button>
   </div>
 
-  <!-- ផ្ទាំងពង្រីកមើលរូបភាពទំនិញ -->
-  <div id="image-lightbox" class="lightbox hidden">
-    <div class="lightbox-card">
-      <button type="button" id="close-lightbox-btn" class="lightbox-close">&times;</button>
-      <img id="lightbox-img" src="" alt="Product Preview">
-      <div class="lightbox-caption">
-        <h3 id="lightbox-title"></h3>
-        <p id="lightbox-price"></p>
+  <!-- Quick View / Product Detail Modal -->
+  <div id="quick-view-modal" class="modal hidden">
+    <div class="modal-content qv-card">
+      <div class="modal-header">
+        <h2 id="qv-title">ព័ត៌មានលម្អិតផលិតផល</h2>
+        <button type="button" id="close-qv-btn" class="close-btn">&times;</button>
+      </div>
+      <img id="qv-img" src="" alt="Product Detail" class="qv-img">
+      <div class="qv-price-row">
+        <strong id="qv-price" class="grand-total">$0.00</strong>
+        <span id="qv-stock" class="stock-pill">ស្តុក...</span>
+      </div>
+      <div class="qv-specs-grid">
+        <div><span>វិមាត្រ:</span> <strong id="qv-dimensions">-</strong></div>
+        <div><span>ថ្មប្រើបាន:</span> <strong id="qv-battery">-</strong></div>
+      </div>
+      <div class="qv-box-items">
+        <strong>ខ្សែភ្ជាប់ និងសម្ភារៈក្នុងប្រអប់៖</strong>
+        <ul id="qv-items-list"></ul>
+      </div>
+      <div id="qv-audio-box" class="qv-audio-box hidden">
+        <strong>សាកល្បងសំឡេង Mic (Audio Test)</strong>
+        <audio id="qv-audio-player" controls preload="none"></audio>
+      </div>
+      <div class="qv-actions">
+        <button type="button" id="qv-add-cart-btn" class="submit-btn">+ ដាក់កន្ត្រក</button>
+        <a id="qv-ask-seller-btn" href="#" target="_blank" rel="noopener" class="ask-seller-btn">សួរអ្នកលក់</a>
       </div>
     </div>
   </div>
 
-  <!-- ផ្ទាំងកន្ត្រកទំនិញ និងការទូទាត់ KHQR -->
+  <!-- Wishlist / Orders / Policy Modal -->
+  <div id="info-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="info-modal-title">ព័ត៌មាន</h2>
+        <button type="button" id="close-info-modal" class="close-btn">&times;</button>
+      </div>
+      <div id="info-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Cart & KHQR Checkout Modal -->
   <div id="cart-modal" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -108,14 +149,22 @@
 
       <div id="cart-summary-box" class="cart-summary hidden">
         <div class="summary-row">
+          <span>តម្លៃទំនិញ៖</span>
+          <span id="cart-subtotal">$0.00</span>
+        </div>
+        <div class="summary-row">
+          <span>ថ្លៃដឹកជញ្ជូន៖</span>
+          <span id="cart-delivery-fee">$0.00</span>
+        </div>
+        <div class="summary-row">
           <span>តម្លៃសរុបទាំងអស់៖</span>
           <span id="cart-grand-total" class="grand-total">$0.00</span>
         </div>
 
         <form id="order-form">
-          <div class="tg-account-banner" id="tg-account-banner">
-            <span>គណនី Telegram ដែលចាប់បាន៖</span>
-            <strong id="tg-account-display">@guest (ID: មិនមាន)</strong>
+          <div class="tg-account-banner">
+            <span>គណនី Telegram៖</span>
+            <strong id="tg-account-display">@guest</strong>
           </div>
 
           <div class="form-group">
@@ -124,21 +173,60 @@
           </div>
 
           <div class="form-group">
-            <label for="customer-telegram">គណនី Telegram (@username) *</label>
-            <input type="text" id="customer-telegram" required placeholder="@username ឬ លេខទូរស័ព្ទ Telegram">
+            <label for="customer-telegram">លេខទូរស័ព្ទ Telegram សម្រាប់ផ្ញើ Tracking *</label>
+            <input type="tel" id="customer-telegram" required placeholder="ឧទាហរណ៍៖ 012 345 678 (ឬ @username)">
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="delivery-zone">តំបន់ដឹកជញ្ជូន (25 ខេត្ត-ក្រុង) *</label>
+              <select id="delivery-zone">
+                <option value="pp">ភ្នំពេញ ($1.50 • ក្នុងថ្ងៃ)</option>
+                <option value="province">តាមខេត្ត ($2.50 • 1-2 ថ្ងៃ)</option>
+              </select>
+            </div>
+            <div class="form-group" id="province-group">
+              <label for="delivery-province">ខេត្ត / ក្រុង</label>
+              <select id="delivery-province">
+                <option value="ភ្នំពេញ">ភ្នំពេញ</option>
+                <option value="បន្ទាយមានជ័យ">បន្ទាយមានជ័យ</option>
+                <option value="បាត់ដំបង">បាត់ដំបង</option>
+                <option value="កំពង់ចាម">កំពង់ចាម</option>
+                <option value="កំពង់ឆ្នាំង">កំពង់ឆ្នាំង</option>
+                <option value="កំពង់ស្ពឺ">កំពង់ស្ពឺ</option>
+                <option value="កំពង់ធំ">កំពង់ធំ</option>
+                <option value="កំពត">កំពត</option>
+                <option value="កណ្តាល">កណ្តាល</option>
+                <option value="កោះកុង">កោះកុង</option>
+                <option value="ក្រចេះ">ក្រចេះ</option>
+                <option value="មណ្ឌលគិរី">មណ្ឌលគិរី</option>
+                <option value="ឧត្តរមានជ័យ">ឧត្តរមានជ័យ</option>
+                <option value="ប៉ៃលិន">ប៉ៃលិន</option>
+                <option value="ព្រះសីហនុ">ព្រះសីហនុ</option>
+                <option value="ព្រះវិហារ">ព្រះវិហារ</option>
+                <option value="ព្រៃវែង">ព្រៃវែង</option>
+                <option value="ពោធិ៍សាត់">ពោធិ៍សាត់</option>
+                <option value="រតនគិរី">រតនគិរី</option>
+                <option value="សៀមរាប">សៀមរាប</option>
+                <option value="ស្ទឹងត្រែង">ស្ទឹងត្រែង</option>
+                <option value="ស្វាយរៀង">ស្វាយរៀង</option>
+                <option value="តាកែវ">តាកែវ</option>
+                <option value="ត្បូងឃ្មុំ">ត្បូងឃ្មុំ</option>
+                <option value="កែប">កែប</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group hidden" id="courier-group">
+            <label for="delivery-courier">ក្រុមហ៊ុនដឹក / សាខា</label>
+            <input type="text" id="delivery-courier" placeholder="ឧទាហរណ៍៖ J&T Express សាខាផ្សារលើ / Virak Buntham">
           </div>
 
           <div class="form-group">
-            <label for="customer-phone">លេខទូរស័ព្ទទំនាក់ទំនង *</label>
-            <input type="tel" id="customer-phone" required placeholder="ឧទាហរណ៍៖ 012 345 678">
+            <label for="customer-address">អាសយដ្ឋានលម្អិត *</label>
+            <textarea id="customer-address" rows="2" required placeholder="ផ្ទះលេខ, ផ្លូវ, សង្កាត់/ឃុំ..."></textarea>
           </div>
 
-          <div class="form-group">
-            <label for="customer-address">ទីតាំងដឹកជញ្ជូន *</label>
-            <textarea id="customer-address" rows="2" required placeholder="ឧទាហរណ៍៖ ភ្នំពេញ, ស្ទឹងមានជ័យ..."></textarea>
-          </div>
-
-          <!-- ប័ណ្ណ KHQR ស្តាយកម្ពុជា + រាប់ថយក្រោយ ៥ នាទី + Auto-Check -->
           <div id="khqr-payment-box" class="khqr-wrapper">
             <div class="khqr-top-bar">
               <span id="khqr-bank-badge" class="khqr-pill-tag">KHQR • BAKONG</span>
@@ -146,20 +234,12 @@
             </div>
 
             <div class="khqr-card-cam">
-              <div class="khqr-card-header">
-                <span class="khqr-logo-word">KHQR</span>
-              </div>
-
+              <div class="khqr-card-header"><span class="khqr-logo-word">KHQR</span></div>
               <div class="khqr-merchant-block">
                 <p id="khqr-account-name" class="khqr-merchant-name">HOEUN LEANGHAK</p>
-                <p class="khqr-merchant-amount">
-                  <span id="khqr-amount-display">$0.00</span>
-                  <small>USD</small>
-                </p>
+                <p class="khqr-merchant-amount"><span id="khqr-amount-display">$0.00</span> <small>USD</small></p>
               </div>
-
               <div class="khqr-dashed-divider"></div>
-
               <div class="khqr-qr-stage">
                 <img id="khqr-qr-img" src="" alt="KHQR Payment" class="khqr-qr-img">
               </div>
@@ -167,18 +247,21 @@
 
             <div class="khqr-meta-footer">
               <div class="acc-copy-row">
-                <span><strong>លេខគណនី៖</strong> <span id="khqr-account-number">012 345 678</span></span>
+                <span><strong>លេខគណនី៖</strong> <span id="khqr-account-number">015 912 925</span></span>
                 <button type="button" id="copy-acc-btn" class="copy-acc-btn">Copy</button>
               </div>
               <div class="khqr-tran-row">
                 <span id="khqr-tran-label" class="khqr-tran">កូដ៖ ...</span>
-                <button type="button" id="regenerate-qr-btn" class="regen-qr-btn">↻ បង្កើត QR ថ្មី</button>
+                <div class="khqr-btn-group">
+                  <button type="button" id="verify-payment-btn" class="verify-qr-btn">Verify Payment</button>
+                  <button type="button" id="regenerate-qr-btn" class="regen-qr-btn">↻ QR ថ្មី</button>
+                </div>
               </div>
             </div>
 
             <div id="auto-check-status-box" class="auto-check-box checking">
               <span class="spinner-dot"></span>
-              <span id="auto-check-text">កំពុង Check ការទូទាត់ KHQR ស្វ័យប្រវត្តិ (សុពលភាព ៥ នាទី)...</span>
+              <span id="auto-check-text">កំពុង Check ការទូទាត់ KHQR ស្វ័យប្រវត្តិ (5 នាទី)...</span>
             </div>
 
             <div class="slip-upload-box">
