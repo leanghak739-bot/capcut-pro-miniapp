@@ -1,7 +1,7 @@
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) tg.expand();
 
-const PYTHON_PAYMENT_API = "http://127.0.0.1:5000";
+const PYTHON_PAYMENT_API = "https://creator-gear-miniapp.onrender.com";
 const SELLER_TG_BOT = "hoeunleanghakk";
 const QR_EXPIRY_SECONDS = 5 * 60;
 const SUCCESS_MODAL_SECONDS = 10;
