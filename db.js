@@ -126,6 +126,7 @@ const StoreDB = {
   async addProduct(product) {
     const payload = {
       ...product,
+      stock: Number.isFinite(Number(product.stock)) ? Number(product.stock) : 5,
       active: product.active !== false,
       createdAtMs: Date.now(),
       createdAt: isCloudReady && window.firebase
@@ -184,10 +185,38 @@ const StoreDB = {
     writeLocal(LOCAL_PRODUCTS_KEY, items);
   },
 
+  async decrementStock(items = []) {
+    if (!Array.isArray(items) || items.length === 0) return;
+
+    if (isCloudReady && firestoreDb) {
+      for (const item of items) {
+        if (!item.id || String(item.id).startsWith("bundle_")) continue;
+        const ref = firestoreDb.collection("starter_kits").doc(item.id);
+        await firestoreDb.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists) return;
+          const currentStock = Number(snap.data().stock ?? 5);
+          const nextStock = Math.max(0, currentStock - Number(item.qty || 1));
+          tx.update(ref, { stock: nextStock });
+        });
+      }
+      return;
+    }
+
+    const products = readLocal(LOCAL_PRODUCTS_KEY).map((p) => {
+      const ordered = items.find((i) => i.id === p.id);
+      if (!ordered) return p;
+      const currentStock = Number(p.stock ?? 5);
+      return { ...p, stock: Math.max(0, currentStock - Number(ordered.qty || 1)) };
+    });
+    writeLocal(LOCAL_PRODUCTS_KEY, products);
+  },
+
   async createOrder(order) {
     const payload = {
       ...order,
-      status: "pending",
+      status: order.status || "pending",
+      deliveryStatus: order.deliveryStatus || "Pending",
       createdAtMs: Date.now(),
       createdAt: isCloudReady && window.firebase
         ? firebase.firestore.FieldValue.serverTimestamp()
@@ -196,12 +225,13 @@ const StoreDB = {
 
     if (isCloudReady && firestoreDb) {
       await firestoreDb.collection("orders").add(payload);
-      return;
+    } else {
+      const orders = readLocal(LOCAL_ORDERS_KEY);
+      orders.unshift({ id: "ord_" + Date.now(), ...payload });
+      writeLocal(LOCAL_ORDERS_KEY, orders);
     }
 
-    const orders = readLocal(LOCAL_ORDERS_KEY);
-    orders.unshift({ id: "ord_" + Date.now(), ...payload });
-    writeLocal(LOCAL_ORDERS_KEY, orders);
+    await this.decrementStock(order.items || []);
   },
 
   subscribeOrders(callback) {
@@ -240,18 +270,28 @@ const StoreDB = {
     };
   },
 
-  async completeOrder(id) {
+  async updateOrder(id, updatedFields) {
+    const payload = {
+      ...updatedFields,
+      updatedAtMs: Date.now()
+    };
+
     if (isCloudReady && firestoreDb) {
-      await firestoreDb.collection("orders").doc(id).update({
-        status: "completed"
-      });
+      await firestoreDb.collection("orders").doc(id).update(payload);
       return;
     }
 
     const orders = readLocal(LOCAL_ORDERS_KEY).map((o) =>
-      o.id === id ? { ...o, status: "completed" } : o
+      o.id === id ? { ...o, ...payload } : o
     );
     writeLocal(LOCAL_ORDERS_KEY, orders);
+  },
+
+  async completeOrder(id) {
+    await this.updateOrder(id, {
+      status: "completed",
+      deliveryStatus: "Done"
+    });
   },
 
   async deleteOrder(id) {
