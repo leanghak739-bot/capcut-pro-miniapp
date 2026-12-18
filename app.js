@@ -1,7 +1,7 @@
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) tg.expand();
 
-const PYTHON_PAYMENT_API = "https://creator-gear-miniapp.onrender.com";
+const PYTHON_PAYMENT_API = "http://127.0.0.1:5000";
 const SELLER_TG_BOT = "hoeunleanghakk";
 const QR_EXPIRY_SECONDS = 5 * 60;
 const SUCCESS_MODAL_SECONDS = 10;
@@ -20,17 +20,7 @@ const DEFAULT_KIT_IMAGE =
 
 const STARTER_BUNDLES = [
   {
-    id: "bundle_creator_pro",
-    name: "Combo Starter: Tripod + Wireless Mic",
-    price: 52.0,
-    comparePrice: 59.0,
-    stock: 3,
-    tag: "Bundle -12%",
-    portType: "both",
-    dimensions: "Tripod 160cm • Mic 65g",
-    battery: "6-8 ម៉ោង",
-    audioSampleUrl: "",
-    items: ["ជើងទម្រ Tripod 360°", "Mic ឥតខ្សែ 1 ឈុត", "ខ្សែ Lightning + Type-C"]
+   
   }
 ];
 
@@ -129,20 +119,21 @@ function buildAskSellerUrl(productName) {
   const text = encodeURIComponent(`សួស្តី LEANGHAKSHOP! ចង់សួរព័ត៌មានបន្ថែមអំពី៖ ${productName}`);
   return `https://t.me/${SELLER_TG_BOT}?text=${text}`;
 }
-
 function renderCombos() {
-  comboStripEl.innerHTML = STARTER_BUNDLES.map((b) => `
-    <div class="combo-banner">
-      <div>
-        <span class="combo-tag">${b.tag}</span>
-        <strong>${b.name}</strong>
-        <small><del>$${b.comparePrice.toFixed(2)}</del> → <b>$${b.price.toFixed(2)}</b> • ស្តុក ${b.stock} ឈុត</small>
-      </div>
-      <button type="button" class="combo-btn" onclick="addBundleToCart('${b.id}')">+ យកឈុតនេះ</button>
-    </div>
-  `).join("");
-}
+  const bundles = Array.isArray(window.STARTER_BUNDLES)
+    ? window.STARTER_BUNDLES
+    : (typeof STARTER_BUNDLES !== "undefined" ? STARTER_BUNDLES : []);
 
+  const strip = document.getElementById("combo-strip") || document.querySelector(".combo-strip");
+  if (!bundles.length) {
+    if (strip) {
+      strip.innerHTML = "";
+      strip.style.display = "none";
+    }
+    return;
+  }
+  // ...
+}
 window.addBundleToCart = function(bundleId) {
   const b = STARTER_BUNDLES.find((x) => x.id === bundleId);
   if (!b) return;
@@ -157,56 +148,100 @@ function getActiveFilter() {
   return active ? active.dataset.filter : "all";
 }
 
-function renderProducts(filterType) {
-  const query = (searchInputEl.value || "").trim().toLowerCase();
-  const combined = [...STARTER_BUNDLES, ...allProducts];
+function parsePriceValue(p) {
+  const raw = p?.price ?? p?.priceUsd ?? p?.amount ?? 0;
+  const cleaned = Number(String(raw).replace(/[^0-9.]/g, ""));
+  return Number.isFinite(cleaned) ? cleaned : 0;
+}
 
-  const filtered = combined.filter((p) => {
+function renderProducts(filterType = "all") {
+  const query = (searchInputEl?.value || "").trim().toLowerCase();
+  const sourceList =
+    Array.isArray(allProducts) && allProducts.length
+      ? allProducts
+      : (Array.isArray(window.PRODUCTS) ? window.PRODUCTS : []);
+
+  const filtered = sourceList.filter((p) => {
+    if (!p || typeof p !== "object") return false;
+
+    const name = String(p.name ?? p.title ?? "").trim();
+    const hay = `${p.id ?? ""} ${name} ${p.tag ?? ""} ${p.badge ?? ""} ${p.category ?? ""}`.toLowerCase();
+
+    // ដកតែ Combo Starter bundle ចេញ
+    if (hay.includes("combo starter") || hay.includes("tripod + wireless mic")) {
+      return false;
+    }
+
     const port = p.portType || "both";
-    const matchPort = filterType === "all" || port === filterType || port === "both";
+    const matchPort = !filterType || filterType === "all" || port === filterType || port === "both";
     if (!matchPort) return false;
+
     if (!query) return true;
-    return (p.name || "").toLowerCase().includes(query) ||
-      (p.items || []).some((i) => i.toLowerCase().includes(query));
+    return (
+      name.toLowerCase().includes(query) ||
+      (Array.isArray(p.items) ? p.items : []).some((i) =>
+        String(i).toLowerCase().includes(query)
+      )
+    );
   });
 
-  visibleCountEl.textContent = `${filtered.length} ឈុត`;
+  if (visibleCountEl) {
+    visibleCountEl.textContent = `${filtered.length} ឈុត`;
+  }
+  if (!productListEl) return;
 
-  productListEl.innerHTML = filtered.map((product) => {
-    const imgSrc = (product.imageUrl || "").trim() || DEFAULT_KIT_IMAGE;
-    const stockNum = Number(product.stock ?? 5);
-    const isFav = wishlist.includes(product.id);
-    const compareHtml = product.comparePrice
-      ? `<small class="compare-price">$${Number(product.comparePrice).toFixed(2)}</small>`
-      : "";
+  if (!filtered.length) {
+    productListEl.innerHTML = `<div class="empty-state">រកមិនឃើញផលិតផលទេ</div>`;
+    return;
+  }
 
-    return `
-      <div class="product-card">
-        <div class="product-image-wrap" onclick="openQuickView('${product.id}')">
-          <img src="${imgSrc}" alt="${product.name}" loading="lazy">
-          <div class="image-overlay-badges">
-            <span class="product-badge">${product.tag || "Best Seller"}</span>
-            <span class="stock-badge">ស្តុក ${stockNum}</span>
-          </div>
-          <button type="button" class="wish-btn ${isFav ? "active" : ""}" onclick="event.stopPropagation(); toggleWishlist('${product.id}')">♥</button>
-        </div>
-        <div class="product-body">
-          <h3 class="product-title" onclick="openQuickView('${product.id}')">${product.name}</h3>
-          <ul class="product-items">
-            ${(product.items || []).slice(0, 2).map((it) => `<li>${it}</li>`).join("")}
-          </ul>
-          <div class="product-footer">
-            <div>
-              <span class="product-price">$${Number(product.price).toFixed(2)}</span>
-              ${compareHtml}
+  productListEl.innerHTML = filtered
+    .map((product) => {
+      const name = String(product.name ?? product.title ?? "ផលិតផល").trim();
+      const imgSrc = (product.imageUrl || product.image || "").trim() || DEFAULT_KIT_IMAGE;
+      const stockNum = Number.isFinite(Number(product.stock)) ? Number(product.stock) : 5;
+      const isFav = Array.isArray(wishlist) && wishlist.includes(product.id);
+      const priceNum = parsePriceValue(product);
+      const compareNum = parsePriceValue({ price: product.comparePrice });
+      const compareHtml =
+        compareNum > priceNum ? `<small class="compare-price">$${compareNum.toFixed(2)}</small>` : "";
+
+      const itemsHtml =
+        Array.isArray(product.items) && product.items.length
+          ? `<ul class="product-items">${product.items.map((i) => `<li>${i}</li>`).join("")}</ul>`
+          : "";
+
+      const safeName = name.replace(/'/g, "\\'");
+      const priceText = `$${priceNum.toFixed(2)}`;
+
+      return `
+        <div class="product-card">
+          <div class="product-image-wrap" onclick="openQuickView('${product.id}')">
+            <img src="${imgSrc}" alt="${name}" loading="lazy">
+            <div class="image-overlay-badges">
+              <span class="product-badge">${product.tag || product.badge || "Best Seller"}</span>
+              <span class="stock-badge">ស្តុក ${stockNum}</span>
             </div>
-            <button type="button" class="add-cart-btn" onclick="addToCart('${product.id}')">+ កន្ត្រក</button>
+            <button type="button" class="wish-btn ${isFav ? "active" : ""}" onclick="event.stopPropagation(); toggleWishlist('${product.id}')">♥</button>
           </div>
-          <a href="${buildAskSellerUrl(product.name)}" target="_blank" rel="noopener" class="ask-link">សួរអ្នកលក់</a>
+          <div class="product-body">
+            <h3 class="product-title" onclick="openQuickView('${product.id}')">${name}</h3>
+            ${itemsHtml}
+            <div class="product-footer">
+              <div class="price-wrap">
+                <strong class="price">${priceText}</strong>
+                ${compareHtml}
+              </div>
+              <button type="button" class="add-cart-btn" onclick="addToCart('${product.id}')">+ កន្ត្រក</button>
+            </div>
+            <div class="product-actions-row">
+              <button type="button" class="ask-link" onclick="askSellerDirect('${safeName}', '${priceText}')">សួរអ្នកលក់</button>
+            </div>
+          </div>
         </div>
-      </div>
-    `;
-  }).join("");
+      `;
+    })
+    .join("");
 }
 
 window.toggleWishlist = function(id) {
