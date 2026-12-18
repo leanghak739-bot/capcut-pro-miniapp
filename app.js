@@ -2,7 +2,11 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 if (tg) tg.expand();
 
 const PYTHON_PAYMENT_API = "http://127.0.0.1:5000";
-const QR_EXPIRY_SECONDS = 5 * 60; // 5 នាទី
+const SELLER_TG_BOT = "LEANGHAKSHOP_bot";
+const QR_EXPIRY_SECONDS = 5 * 60;
+const SUCCESS_MODAL_SECONDS = 10;
+const WISHLIST_KEY = "LEANGHAKSHOP_WISHLIST_V1";
+const ORDERS_KEY = "LEANGHAKSHOP_MY_ORDERS_V1";
 
 const DEFAULT_KIT_IMAGE =
   "data:image/svg+xml;utf8," +
@@ -10,637 +14,686 @@ const DEFAULT_KIT_IMAGE =
     `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">
       <rect width="320" height="240" fill="#e2e8f0"/>
       <rect x="115" y="64" width="90" height="64" rx="12" fill="#0284c7"/>
-      <polygon points="205,80 236,64 236,128 205,112" fill="#38bdf8"/>
-      <polygon points="150,80 175,96 150,112" fill="#ffffff"/>
-      <text x="160" y="164" text-anchor="middle" fill="#475569" font-size="13" font-weight="bold" font-family="sans-serif">Creator Starter Kit</text>
+      <text x="160" y="164" text-anchor="middle" fill="#475569" font-size="13" font-weight="bold">Creator Starter Kit</text>
     </svg>`
   );
 
+const STARTER_BUNDLES = [
+  {
+    id: "bundle_creator_pro",
+    name: "Combo Starter: Tripod + Wireless Mic",
+    price: 52.0,
+    comparePrice: 59.0,
+    stock: 3,
+    tag: "Bundle -12%",
+    portType: "both",
+    dimensions: "Tripod 160cm • Mic 65g",
+    battery: "6-8 ម៉ោង",
+    audioSampleUrl: "",
+    items: ["ជើងទម្រ Tripod 360°", "Mic ឥតខ្សែ 1 ឈុត", "ខ្សែ Lightning + Type-C"]
+  }
+];
+
 let allProducts = [];
 let cart = [];
+let wishlist = JSON.parse(localStorage.getItem(WISHLIST_KEY) || "[]");
+let myOrders = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
 let paymentSlipDataUrl = "";
-let currentAccountName = "HOEUN LEANGHAK";
-let currentAccountNumber = "012 345 678";
 let currentTranId = "";
 let currentMd5 = "";
+let currentDeeplink = "";
 let remainingSeconds = QR_EXPIRY_SECONDS;
 let isAutoPaidVerified = false;
+let isSubmittingOrder = false;
 let qrTimerInterval = null;
 let autoCheckInterval = null;
+let successModalTimer = null;
+let successCountdownInterval = null;
 
-let capturedTelegramInfo = {
-  id: null,
-  username: "",
-  fullName: "",
-  displayLabel: "@guest (ID: មិនមាន)"
-};
-
-const tgDetectedBadge = document.getElementById("tg-detected-badge");
-const tgAccountDisplay = document.getElementById("tg-account-display");
-const customerTelegramInput = document.getElementById("customer-telegram");
+let capturedTelegramInfo = { id: null, username: "គ្មាន", fullName: "" };
 
 const productListEl = document.getElementById("product-list");
+const comboStripEl = document.getElementById("combo-strip");
 const searchInputEl = document.getElementById("search-input");
 const visibleCountEl = document.getElementById("visible-count");
 const filterBtns = document.querySelectorAll(".filter-btn");
+
 const cartBadge = document.getElementById("cart-badge");
+const navCartSubtotal = document.getElementById("nav-cart-subtotal");
+const wishlistCountEl = document.getElementById("wishlist-count");
 const floatingCartBar = document.getElementById("floating-cart-bar");
 const floatingCount = document.getElementById("floating-count");
 const floatingTotal = document.getElementById("floating-total");
 
-const imageLightbox = document.getElementById("image-lightbox");
-const closeLightboxBtn = document.getElementById("close-lightbox-btn");
-const lightboxImg = document.getElementById("lightbox-img");
-const lightboxTitle = document.getElementById("lightbox-title");
-const lightboxPrice = document.getElementById("lightbox-price");
-
 const cartModal = document.getElementById("cart-modal");
-const openCartBtn = document.getElementById("open-cart-btn");
-const viewCartBtn = document.getElementById("view-cart-btn");
-const closeCartModalBtn = document.getElementById("close-cart-modal");
 const cartItemsContainer = document.getElementById("cart-items-container");
 const cartSummaryBox = document.getElementById("cart-summary-box");
+const cartSubtotalEl = document.getElementById("cart-subtotal");
+const cartDeliveryFeeEl = document.getElementById("cart-delivery-fee");
 const cartGrandTotal = document.getElementById("cart-grand-total");
-const orderForm = document.getElementById("order-form");
 
-const khqrPaymentBox = document.getElementById("khqr-payment-box");
-const khqrBankBadge = document.getElementById("khqr-bank-badge");
-const khqrTimerBadge = document.getElementById("khqr-timer-badge");
-const khqrAmountDisplay = document.getElementById("khqr-amount-display");
-const khqrQrImg = document.getElementById("khqr-qr-img");
-const khqrAccountName = document.getElementById("khqr-account-name");
-const khqrAccountNumber = document.getElementById("khqr-account-number");
-const khqrTranLabel = document.getElementById("khqr-tran-label");
+const deliveryZoneEl = document.getElementById("delivery-zone");
+const provinceGroupEl = document.getElementById("province-group");
+const courierGroupEl = document.getElementById("courier-group");
+const verifyPaymentBtn = document.getElementById("verify-payment-btn");
 const regenerateQrBtn = document.getElementById("regenerate-qr-btn");
 const copyAccBtn = document.getElementById("copy-acc-btn");
 const autoCheckStatusBox = document.getElementById("auto-check-status-box");
 const autoCheckText = document.getElementById("auto-check-text");
-const paymentSlipFile = document.getElementById("payment-slip-file");
-const slipPreviewImg = document.getElementById("slip-preview-img");
+const khqrTimerBadge = document.getElementById("khqr-timer-badge");
+const khqrAmountDisplay = document.getElementById("khqr-amount-display");
+const khqrQrImg = document.getElementById("khqr-qr-img");
+const khqrTranLabel = document.getElementById("khqr-tran-label");
+const khqrAccountNumber = document.getElementById("khqr-account-number");
+const orderFormEl = document.getElementById("order-form");
+const submitOrderBtn = orderFormEl ? orderFormEl.querySelector('button[type="submit"]') : null;
 
-function generateCambodiaKhqrCanvas(seedText) {
-  const canvas = document.createElement("canvas");
-  const size = 240;
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, size, size);
-
-  const cells = 25;
-  const pad = 12;
-  const cellPx = (size - pad * 2) / cells;
-
-  let hash = 2166136261;
-  for (let i = 0; i < seedText.length; i++) {
-    hash ^= seedText.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  function isFinder(r, c) {
-    return (r < 7 && c < 7) || (r < 7 && c >= cells - 7) || (r >= cells - 7 && c < 7);
-  }
-
-  function isCenterBadge(r, c) {
-    return r >= 9 && r <= 15 && c >= 7 && c <= 17;
-  }
-
-  function drawFinder(ox, oy) {
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(ox, oy, 7 * cellPx, 7 * cellPx);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(ox + cellPx, oy + cellPx, 5 * cellPx, 5 * cellPx);
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(ox + 2 * cellPx, oy + 2 * cellPx, 3 * cellPx, 3 * cellPx);
-  }
-
-  drawFinder(pad, pad);
-  drawFinder(pad + (cells - 7) * cellPx, pad);
-  drawFinder(pad, pad + (cells - 7) * cellPx);
-
-  for (let r = 0; r < cells; r++) {
-    for (let c = 0; c < cells; c++) {
-      if (isFinder(r, c) || isCenterBadge(r, c)) continue;
-      hash = Math.imul(hash ^ (r * 37 + c * 19), 1664525) + 1013904223;
-      if ((hash >>> 0) % 2 === 0) {
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(
-          pad + c * cellPx,
-          pad + r * cellPx,
-          Math.ceil(cellPx),
-          Math.ceil(cellPx)
-        );
-      }
-    }
-  }
-
-  // សញ្ញារង្វង់ក្រហម KHQR នៅចំកណ្តាល
-  const badgeX = pad + 7 * cellPx;
-  const badgeY = pad + 9 * cellPx;
-  const badgeW = 11 * cellPx;
-  const badgeH = 7 * cellPx;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
-
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, badgeH * 0.46, 0, Math.PI * 2);
-  ctx.fillStyle = "#e11d48";
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 10px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("KHQR", size / 2, size / 2 + 0.5);
-
-  return canvas.toDataURL("image/png");
-}
-
-function formatTimer(sec) {
-  const safe = Math.max(0, sec);
-  const m = String(Math.floor(safe / 60)).padStart(2, "0");
-  const s = String(safe % 60).padStart(2, "0");
-  return `${m}:${s}`;
-}
-
-function setAutoCheckState(state, message) {
-  autoCheckStatusBox.classList.remove("checking", "paid");
-  if (state === "paid") {
-    autoCheckStatusBox.classList.add("paid");
-    isAutoPaidVerified = true;
-  } else {
-    autoCheckStatusBox.classList.add("checking");
-    isAutoPaidVerified = false;
-  }
-  autoCheckText.textContent = message;
-}
-
-function stopPaymentLoops() {
-  if (qrTimerInterval) {
-    clearInterval(qrTimerInterval);
-    qrTimerInterval = null;
-  }
-  if (autoCheckInterval) {
-    clearInterval(autoCheckInterval);
-    autoCheckInterval = null;
-  }
-}
-
-async function pollPaymentStatusOnce() {
-  if (!currentTranId || isAutoPaidVerified) return;
-  try {
-    const res = await fetch(`${PYTHON_PAYMENT_API}/api/payway/status/${encodeURIComponent(currentTranId)}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data && data.status === "paid") {
-      stopPaymentLoops();
-      setAutoCheckState("paid", "✅ ប្រព័ន្ធបាន Check ឃើញការទូទាត់ KHQR ស្វ័យប្រវត្តិរួចរាល់!");
-    }
-  } catch {
-    // រក្សាការ check បន្តរហូតដល់ផុត 5 នាទី
-  }
-}
-
-function startPaymentLoops(totalPrice) {
-  stopPaymentLoops();
-  remainingSeconds = QR_EXPIRY_SECONDS;
-  khqrTimerBadge.textContent = formatTimer(remainingSeconds);
-  setAutoCheckState("checking", "កំពុង Check ការទូទាត់ KHQR ស្វ័យប្រវត្តិ (សុពលភាព ៥ នាទី)...");
-
-  qrTimerInterval = setInterval(() => {
-    remainingSeconds -= 1;
-    khqrTimerBadge.textContent = formatTimer(remainingSeconds);
-
-    if (remainingSeconds <= 0) {
-      stopPaymentLoops();
-      if (!isAutoPaidVerified && cart.length > 0 && !cartModal.classList.contains("hidden")) {
-        const latestTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-        createFreshKhqrSession(latestTotal);
-      }
-    }
-  }, 1000);
-
-  autoCheckInterval = setInterval(pollPaymentStatusOnce, 4000);
-}
-
-async function createFreshKhqrSession(totalPrice) {
-  const safeAmount = Number(totalPrice || 0);
-  khqrAmountDisplay.textContent = `$${safeAmount.toFixed(2)}`;
-  const fallbackTranId = `CG${Date.now()}`;
-  currentTranId = fallbackTranId;
-  currentMd5 = "";
-  khqrTranLabel.textContent = `កូដ៖ ${currentTranId}`;
-  khqrAccountName.textContent = currentAccountName;
-  khqrAccountNumber.textContent = currentAccountNumber;
-  khqrQrImg.src = generateCambodiaKhqrCanvas(`${currentTranId}|${currentAccountNumber}|${safeAmount.toFixed(2)}`);
-
-  try {
-    const res = await fetch(`${PYTHON_PAYMENT_API}/api/payment-info`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        amount: safeAmount,
-        telegramUserId: capturedTelegramInfo.id,
-        telegramUsername: capturedTelegramInfo.username
-      })
-    });
-    const data = await res.json();
-    if (data && data.success) {
-      currentTranId = data.tranId || fallbackTranId;
-      currentMd5 = data.md5 || "";
-      currentAccountName = data.accountName || currentAccountName;
-      currentAccountNumber = data.accountNumber || currentAccountNumber;
-      khqrBankBadge.textContent = `${data.bankName || "KHQR"} • BAKONG`;
-      khqrAccountName.textContent = currentAccountName;
-      khqrAccountNumber.textContent = currentAccountNumber;
-      khqrTranLabel.textContent = `កូដ៖ ${currentTranId}`;
-      khqrQrImg.src = data.qrImageUrl || generateCambodiaKhqrCanvas(`${currentTranId}|${currentAccountNumber}|${safeAmount.toFixed(2)}`);
-    }
-  } catch {
-    // ប្រើ Cambodia KHQR Canvas ប្រសិនបើ Python server មិនទាន់បើក
-  }
-
-  startPaymentLoops(safeAmount);
-}
-
-regenerateQrBtn.addEventListener("click", () => {
-  const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-  if (totalPrice > 0) {
-    createFreshKhqrSession(totalPrice);
-  }
-});
+const qvModal = document.getElementById("quick-view-modal");
+const infoModal = document.getElementById("info-modal");
 
 function initTelegramCapture() {
   const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
-  const urlParams = new URLSearchParams(window.location.search);
+  const tgId = tgUser && tgUser.id ? tgUser.id : null;
+  const rawUser = tgUser && tgUser.username ? tgUser.username.replace(/^@+/, "") : "";
+  const fullName = tgUser ? `${tgUser.first_name || ""} ${tgUser.last_name || ""}`.trim() : "";
 
-  const tgId = tgUser && tgUser.id ? tgUser.id : (urlParams.get("tg_id") || null);
-  const rawUsername = tgUser && tgUser.username
-    ? tgUser.username.replace(/^@+/, "")
-    : (urlParams.get("tg_user") || "").replace(/^@+/, "");
-  const fullName = tgUser
-    ? `${tgUser.first_name || ""} ${tgUser.last_name || ""}`.trim()
-    : (urlParams.get("tg_name") || "").trim();
-
-  const handleText = rawUsername ? `@${rawUsername}` : (tgId ? `ID:${tgId}` : "គ្មាន");
   capturedTelegramInfo = {
     id: tgId,
-    username: handleText,
-    fullName,
-    displayLabel: `${rawUsername ? "@" + rawUsername : "@no_username"} (ID: ${tgId || "Browser"})`
+    username: rawUser ? `@${rawUser}` : (tgId ? `ID:${tgId}` : "គ្មាន"),
+    fullName
   };
 
-  if (tgDetectedBadge) {
-    tgDetectedBadge.textContent = tgId
-      ? `Telegram: ${handleText}`
-      : "បើកតាម Browser (បញ្ចូល Telegram ដោយផ្ទាល់)";
-  }
-
-  if (tgAccountDisplay) {
-    tgAccountDisplay.textContent = capturedTelegramInfo.displayLabel;
-  }
-
-  const nameInput = document.getElementById("customer-name");
-  if (nameInput && !nameInput.value && fullName) {
-    nameInput.value = fullName;
-  }
-
-  if (customerTelegramInput && !customerTelegramInput.value && (rawUsername || tgId)) {
-    customerTelegramInput.value = rawUsername ? `@${rawUsername}` : `ID: ${tgId}`;
+  document.getElementById("tg-detected-badge").textContent = tgId
+    ? `Telegram: ${capturedTelegramInfo.username}`
+    : "បើកតាម Browser";
+  document.getElementById("tg-account-display").textContent =
+    `${capturedTelegramInfo.username} (ID: ${tgId || "Browser"})`;
+  if (fullName && !document.getElementById("customer-name").value) {
+    document.getElementById("customer-name").value = fullName;
   }
 }
-
 initTelegramCapture();
 
-copyAccBtn.addEventListener("click", async () => {
-  const cleanNum = currentAccountNumber.replace(/\s+/g, "");
-  try {
-    await navigator.clipboard.writeText(cleanNum);
-    copyAccBtn.textContent = "Copied!";
-    setTimeout(() => {
-      copyAccBtn.textContent = "Copy";
-    }, 1500);
-  } catch {
-    alert("លេខគណនី៖ " + currentAccountNumber);
-  }
+function getDeliveryFee() {
+  return deliveryZoneEl && deliveryZoneEl.value === "province" ? 2.5 : 1.5;
+}
+
+deliveryZoneEl.addEventListener("change", () => {
+  const isProvince = deliveryZoneEl.value === "province";
+  provinceGroupEl.classList.toggle("hidden", !isProvince);
+  courierGroupEl.classList.toggle("hidden", !isProvince);
+  updateCartUI(true);
 });
 
-paymentSlipFile.addEventListener("change", async (e) => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) {
-    paymentSlipDataUrl = "";
-    slipPreviewImg.classList.add("hidden");
-    return;
-  }
-  try {
-    paymentSlipDataUrl = await window.StoreDB.compressImageFile(file, 640, 0.7);
-    slipPreviewImg.src = paymentSlipDataUrl;
-    slipPreviewImg.classList.remove("hidden");
-    setAutoCheckState("paid", "✅ បានភ្ជាប់វិក្កយបត្រ KHQR រួចរាល់ (រង់ចាំផ្ទៀងផ្ទាត់)");
-  } catch (err) {
-    console.error("Slip compress error:", err);
-    alert("មិនអាចអានរូបភាពវិក្កយបត្របានទេ សូមជ្រើសរើសរូបភាពផ្សេង។");
-  }
-});
+function buildAskSellerUrl(productName) {
+  const text = encodeURIComponent(`សួស្តី LEANGHAKSHOP! ចង់សួរព័ត៌មានបន្ថែមអំពី៖ ${productName}`);
+  return `https://t.me/${SELLER_TG_BOT}?text=${text}`;
+}
 
-window.openProductLightbox = function(productId) {
-  const prod = allProducts.find((p) => p.id === productId);
-  if (!prod) return;
-  const imgSrc = prod.imageUrl && prod.imageUrl.trim() ? prod.imageUrl.trim() : DEFAULT_KIT_IMAGE;
-  lightboxImg.src = imgSrc;
-  lightboxTitle.textContent = prod.name;
-  lightboxPrice.textContent = `$${Number(prod.price).toFixed(2)}`;
-  imageLightbox.classList.remove("hidden");
+function renderCombos() {
+  comboStripEl.innerHTML = STARTER_BUNDLES.map((b) => `
+    <div class="combo-banner">
+      <div>
+        <span class="combo-tag">${b.tag}</span>
+        <strong>${b.name}</strong>
+        <small><del>$${b.comparePrice.toFixed(2)}</del> → <b>$${b.price.toFixed(2)}</b> • ស្តុក ${b.stock} ឈុត</small>
+      </div>
+      <button type="button" class="combo-btn" onclick="addBundleToCart('${b.id}')">+ យកឈុតនេះ</button>
+    </div>
+  `).join("");
+}
+
+window.addBundleToCart = function(bundleId) {
+  const b = STARTER_BUNDLES.find((x) => x.id === bundleId);
+  if (!b) return;
+  const existing = cart.find((c) => c.id === b.id);
+  if (existing) existing.qty += 1;
+  else cart.push({ id: b.id, name: b.name, price: b.price, imageUrl: DEFAULT_KIT_IMAGE, qty: 1 });
+  updateCartUI(false);
 };
 
-closeLightboxBtn.addEventListener("click", () => imageLightbox.classList.add("hidden"));
-imageLightbox.addEventListener("click", (e) => {
-  if (e.target === imageLightbox) imageLightbox.classList.add("hidden");
-});
-
 function getActiveFilter() {
-  const activeBtn = document.querySelector(".filter-btn.active");
-  return activeBtn ? activeBtn.dataset.filter : "all";
-}
-
-function renderEmptyState(title, desc) {
-  productListEl.innerHTML = `
-    <div class="empty-card">
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-        <line x1="12" y1="22.08" x2="12" y2="12"></line>
-      </svg>
-      <h3>${title}</h3>
-      <p>${desc}</p>
-    </div>
-  `;
-}
-
-function getPortLabel(portType) {
-  if (portType === "lightning") return "Lightning";
-  if (portType === "type-c") return "Type-C";
-  return "All Phones";
+  const active = document.querySelector(".filter-btn.active");
+  return active ? active.dataset.filter : "all";
 }
 
 function renderProducts(filterType) {
-  const query = searchInputEl ? searchInputEl.value.trim().toLowerCase() : "";
+  const query = (searchInputEl.value || "").trim().toLowerCase();
+  const combined = [...STARTER_BUNDLES, ...allProducts];
 
-  const filtered = allProducts.filter((p) => {
-    const matchPort =
-      filterType === "all" || p.portType === filterType || p.portType === "both";
+  const filtered = combined.filter((p) => {
+    const port = p.portType || "both";
+    const matchPort = filterType === "all" || port === filterType || port === "both";
     if (!matchPort) return false;
     if (!query) return true;
-
-    const inName = (p.name || "").toLowerCase().includes(query);
-    const inTag = (p.tag || "").toLowerCase().includes(query);
-    const inItems = (p.items || []).some((it) => it.toLowerCase().includes(query));
-    return inName || inTag || inItems;
+    return (p.name || "").toLowerCase().includes(query) ||
+      (p.items || []).some((i) => i.toLowerCase().includes(query));
   });
 
-  if (visibleCountEl) {
-    visibleCountEl.textContent = `${filtered.length} ឈុត`;
-  }
-
-  if (filtered.length === 0) {
-    renderEmptyState(
-      "រកមិនឃើញឈុតផលិតផលទេ",
-      "សូមសាកល្បងស្វែងរកពាក្យផ្សេង ឬបន្ថែមឈុតផលិតផលក្នុង admin.html។"
-    );
-    return;
-  }
+  visibleCountEl.textContent = `${filtered.length} ឈុត`;
 
   productListEl.innerHTML = filtered.map((product) => {
-    const imgSrc = product.imageUrl && product.imageUrl.trim()
-      ? product.imageUrl.trim()
-      : DEFAULT_KIT_IMAGE;
+    const imgSrc = (product.imageUrl || "").trim() || DEFAULT_KIT_IMAGE;
+    const stockNum = Number(product.stock ?? 5);
+    const isFav = wishlist.includes(product.id);
+    const compareHtml = product.comparePrice
+      ? `<small class="compare-price">$${Number(product.comparePrice).toFixed(2)}</small>`
+      : "";
 
     return `
       <div class="product-card">
-        <div class="product-image-wrap" onclick="openProductLightbox('${product.id}')">
-          <img src="${imgSrc}" alt="${product.name}" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_KIT_IMAGE}';">
+        <div class="product-image-wrap" onclick="openQuickView('${product.id}')">
+          <img src="${imgSrc}" alt="${product.name}" loading="lazy">
           <div class="image-overlay-badges">
-            <span class="product-badge">${product.tag || "Starter"}</span>
-            <span class="port-label">${getPortLabel(product.portType)}</span>
+            <span class="product-badge">${product.tag || "Best Seller"}</span>
+            <span class="stock-badge">ស្តុក ${stockNum}</span>
           </div>
-          <span class="zoom-hint">ពង្រីក</span>
+          <button type="button" class="wish-btn ${isFav ? "active" : ""}" onclick="event.stopPropagation(); toggleWishlist('${product.id}')">♥</button>
         </div>
-
         <div class="product-body">
-          <h3 class="product-title">${product.name}</h3>
+          <h3 class="product-title" onclick="openQuickView('${product.id}')">${product.name}</h3>
           <ul class="product-items">
-            ${(product.items || []).slice(0, 3).map((item) => `<li>${item}</li>`).join("")}
+            ${(product.items || []).slice(0, 2).map((it) => `<li>${it}</li>`).join("")}
           </ul>
           <div class="product-footer">
-            <span class="product-price">$${Number(product.price).toFixed(2)}</span>
-            <button type="button" class="add-cart-btn" onclick="addToCart('${product.id}')">+ ដាក់កន្ត្រក</button>
+            <div>
+              <span class="product-price">$${Number(product.price).toFixed(2)}</span>
+              ${compareHtml}
+            </div>
+            <button type="button" class="add-cart-btn" onclick="addToCart('${product.id}')">+ កន្ត្រក</button>
           </div>
+          <a href="${buildAskSellerUrl(product.name)}" target="_blank" rel="noopener" class="ask-link">សួរអ្នកលក់</a>
         </div>
       </div>
     `;
   }).join("");
 }
 
-if (searchInputEl) {
-  searchInputEl.addEventListener("input", () => {
-    renderProducts(getActiveFilter());
-  });
+window.toggleWishlist = function(id) {
+  if (wishlist.includes(id)) wishlist = wishlist.filter((x) => x !== id);
+  else wishlist.push(id);
+  localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
+  wishlistCountEl.textContent = wishlist.length;
+  renderProducts(getActiveFilter());
+};
+
+window.openQuickView = function(productId) {
+  const prod = [...STARTER_BUNDLES, ...allProducts].find((p) => p.id === productId);
+  if (!prod) return;
+
+  document.getElementById("qv-title").textContent = prod.name;
+  document.getElementById("qv-img").src = (prod.imageUrl || "").trim() || DEFAULT_KIT_IMAGE;
+  document.getElementById("qv-price").textContent = `$${Number(prod.price).toFixed(2)}`;
+  document.getElementById("qv-stock").textContent = `នៅសល់ ${Number(prod.stock ?? 5)} ឈុត`;
+  document.getElementById("qv-dimensions").textContent = prod.dimensions || "ទំហំស្តង់ដារ";
+  document.getElementById("qv-battery").textContent = prod.battery || "4-6 ម៉ោង (ឬ Plug & Play)";
+  document.getElementById("qv-items-list").innerHTML = (prod.items || []).map((i) => `<li>${i}</li>`).join("");
+
+  const audioBox = document.getElementById("qv-audio-box");
+  const audioPlayer = document.getElementById("qv-audio-player");
+  if (prod.audioSampleUrl) {
+    audioPlayer.src = prod.audioSampleUrl;
+    audioBox.classList.remove("hidden");
+  } else {
+    audioBox.classList.add("hidden");
+  }
+
+  document.getElementById("qv-add-cart-btn").onclick = () => {
+    addToCart(prod.id);
+    qvModal.classList.add("hidden");
+  };
+  document.getElementById("qv-ask-seller-btn").href = buildAskSellerUrl(prod.name);
+  qvModal.classList.remove("hidden");
+};
+
+document.getElementById("close-qv-btn").addEventListener("click", () => qvModal.classList.add("hidden"));
+
+function clearSuccessTimers() {
+  if (successModalTimer) clearTimeout(successModalTimer);
+  if (successCountdownInterval) clearInterval(successCountdownInterval);
+  successModalTimer = null;
+  successCountdownInterval = null;
 }
 
-filterBtns.forEach((btn) => {
+function openInfoModal(title, html) {
+  clearSuccessTimers();
+  document.getElementById("info-modal-title").textContent = title;
+  document.getElementById("info-modal-body").innerHTML = html;
+  infoModal.classList.remove("hidden");
+}
+
+document.getElementById("close-info-modal").addEventListener("click", () => {
+  clearSuccessTimers();
+  infoModal.classList.add("hidden");
+});
+
+document.getElementById("open-wishlist-btn").addEventListener("click", () => {
+  const items = [...STARTER_BUNDLES, ...allProducts].filter((p) => wishlist.includes(p.id));
+  const body = items.length
+    ? items.map((p) => `<div class="info-row"><span>${p.name} ($${Number(p.price).toFixed(2)})</span><button type="button" class="btn-mini" onclick="addToCart('${p.id}')">+ កន្ត្រក</button></div>`).join("")
+    : `<p class="muted-note">មិនទាន់មានទំនិញក្នុង Wishlist ទេ។</p>`;
+  openInfoModal("Wishlist / រក្សាទុកទុកមើល", body);
+});
+
+document.getElementById("open-orders-btn").addEventListener("click", () => {
+  const body = myOrders.length
+    ? myOrders.map((o) => `
+      <div class="order-hist-card">
+        <strong>${o.tranId || o.id}</strong> — <span class="status-pill">${o.statusLabel}</span>
+        <div>${o.province} • $${Number(o.grandTotal).toFixed(2)}</div>
+      </div>`).join("")
+    : `<p class="muted-note">មិនទាន់មានប្រវត្តិបញ្ជាទិញទេ។</p>`;
+  openInfoModal("Orders / ប្រវត្តិបញ្ជាទិញ", body);
+});
+
+document.querySelectorAll(".footer-link-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    filterBtns.forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    renderProducts(btn.dataset.filter);
+    const type = btn.dataset.policy;
+    if (type === "warranty") {
+      openInfoModal("Warranty / ការធានា", "<p>ធានា 30 ថ្ងៃលើបញ្ហាបច្ចេកទេសពីរោងចក្រ (មិនរាប់បញ្ចូលការធ្លាក់បែក ឬជ្រាបទឹកក្រៅកម្រិត)។</p>");
+    } else {
+      openInfoModal("Return Policy", "<p>អាចប្តូរក្នុងរយៈពេល 7 ថ្ងៃ ប្រសិនបើទំនិញនៅដដែល មិនទាន់ប្រើប្រាស់ និងមានប្រអប់ពេញលេញ។</p>");
+    }
   });
 });
 
-window.addToCart = function(productId) {
-  const product = allProducts.find((p) => p.id === productId);
-  if (!product) return;
-
-  const existing = cart.find((item) => item.id === productId);
-  if (existing) {
-    existing.qty += 1;
-  } else {
-    cart.push({
-      id: product.id,
-      name: product.name,
-      price: Number(product.price),
-      imageUrl: product.imageUrl && product.imageUrl.trim()
-        ? product.imageUrl.trim()
-        : DEFAULT_KIT_IMAGE,
-      qty: 1
-    });
-  }
-
-  if (tg && tg.HapticFeedback) {
-    tg.HapticFeedback.impactOccurred("light");
-  }
-  updateCartUI(false);
-};
-
-window.updateQty = function(productId, change) {
-  const index = cart.findIndex((item) => item.id === productId);
-  if (index === -1) return;
-
-  cart[index].qty += change;
-  if (cart[index].qty <= 0) {
-    cart.splice(index, 1);
-  }
-  updateCartUI(true);
-};
-
-function updateCartUI(regenerateIfOpen = false) {
-  const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
-  const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-
-  if (totalQty > 0) {
-    cartBadge.textContent = totalQty;
-    cartBadge.classList.remove("hidden");
-    floatingCartBar.classList.remove("hidden");
-    floatingCount.textContent = `${totalQty} ឈុតក្នុងកន្ត្រក`;
-    floatingTotal.textContent = `$${totalPrice.toFixed(2)}`;
-  } else {
-    cartBadge.classList.add("hidden");
-    floatingCartBar.classList.add("hidden");
-    stopPaymentLoops();
-  }
-
-  if (cart.length === 0) {
-    cartItemsContainer.innerHTML = `
-      <div class="empty-card">
-        <h3>កន្ត្រកទំនិញនៅទទេ</h3>
-        <p>សូមជ្រើសរើសឈុតថតវីដេអូដែលអ្នកពេញចិត្តជាមុនសិន។</p>
-      </div>
-    `;
-    cartSummaryBox.classList.add("hidden");
-  } else {
-    cartItemsContainer.innerHTML = cart.map((item) => `
-      <div class="cart-item">
-        <div class="cart-item-left">
-          <img src="${item.imageUrl || DEFAULT_KIT_IMAGE}" alt="${item.name}" class="cart-thumb" onerror="this.onerror=null;this.src='${DEFAULT_KIT_IMAGE}';">
-          <div class="cart-item-details">
-            <h4>${item.name}</h4>
-            <span>$${(item.price * item.qty).toFixed(2)} ($${item.price.toFixed(2)}/ឈុត)</span>
-          </div>
-        </div>
-        <div class="qty-controls">
-          <button type="button" class="qty-btn" onclick="updateQty('${item.id}', -1)">-</button>
-          <span class="qty-value">${item.qty}</span>
-          <button type="button" class="qty-btn" onclick="updateQty('${item.id}', 1)">+</button>
-        </div>
-      </div>
-    `).join("");
-
-    cartGrandTotal.textContent = `$${totalPrice.toFixed(2)}`;
-    cartSummaryBox.classList.remove("hidden");
-    khqrPaymentBox.classList.remove("hidden");
-
-    if (regenerateIfOpen && !cartModal.classList.contains("hidden")) {
-      createFreshKhqrSession(totalPrice);
-    }
-  }
+function stopPaymentLoops() {
+  if (qrTimerInterval) clearInterval(qrTimerInterval);
+  if (autoCheckInterval) clearInterval(autoCheckInterval);
+  qrTimerInterval = null;
+  autoCheckInterval = null;
 }
 
-openCartBtn.addEventListener("click", () => {
-  initTelegramCapture();
-  updateCartUI(false);
-  cartModal.classList.remove("hidden");
-  const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-  if (totalPrice > 0) createFreshKhqrSession(totalPrice);
-});
+function setAutoCheckState(state, msg) {
+  autoCheckStatusBox.classList.remove("checking", "paid");
+  autoCheckStatusBox.classList.add(state === "paid" ? "paid" : "checking");
+  isAutoPaidVerified = state === "paid";
+  autoCheckText.textContent = msg;
+}
 
-viewCartBtn.addEventListener("click", () => {
-  initTelegramCapture();
-  updateCartUI(false);
-  cartModal.classList.remove("hidden");
-  const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-  if (totalPrice > 0) createFreshKhqrSession(totalPrice);
-});
+function buildOrderPayload() {
+  const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const deliveryFee = getDeliveryFee();
+  const grandTotal = subtotal + deliveryFee;
+  const province = deliveryZoneEl.value === "pp" ? "ភ្នំពេញ" : document.getElementById("delivery-province").value;
+  const courier = deliveryZoneEl.value === "province"
+    ? (document.getElementById("delivery-courier").value.trim() || "ដឹកតាមខេត្ត")
+    : "ដឹកក្នុងក្រុង";
 
-closeCartModalBtn.addEventListener("click", () => {
-  cartModal.classList.add("hidden");
+  const customerName = document.getElementById("customer-name").value.trim();
+  const customerPhone = document.getElementById("customer-telegram").value.trim();
+  const rawAddress = document.getElementById("customer-address").value.trim();
+
+  return {
+    grandTotal,
+    rawAddress,
+    payload: {
+      tranId: currentTranId,
+      md5: currentMd5,
+      deeplink: currentDeeplink,
+      items: [...cart],
+      totalPrice: grandTotal,
+      deliveryFee,
+      province,
+      courier,
+      trackingPhone: customerPhone,
+      customerPhone,
+      customerName: customerName || capturedTelegramInfo.fullName || capturedTelegramInfo.username,
+      customerAddress: `${province} (${courier}) - ${rawAddress || "មិនទាន់បញ្ជាក់ទីតាំង"}`,
+      paymentMethod: "KHQR",
+      paymentStatus: "paid_confirmed",
+      deliveryStatus: "Paid",
+      status: "pending",
+      paymentSlip: paymentSlipDataUrl,
+      telegramUsername: capturedTelegramInfo.username,
+      telegramUserId: capturedTelegramInfo.id
+    }
+  };
+}
+
+function showSuccessToastAndClose(tranId, grandTotal) {
   stopPaymentLoops();
-});
+  cartModal.classList.add("hidden");
+  clearSuccessTimers();
 
-orderForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (cart.length === 0) return;
+  let secondsLeft = SUCCESS_MODAL_SECONDS;
 
-  await pollPaymentStatusOnce();
+  const successHtml = `
+    <div class="payment-success-card">
+      <div class="success-badge-row">
+        <span class="success-tick-pill">
+          <svg viewBox="0 0 20 20" class="pill-tick-icon" aria-hidden="true">
+            <path d="M4.5 10.5l3.8 3.8 7.2-7.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          Payment Success
+        </span>
+      </div>
 
-  const submitBtn = orderForm.querySelector(".submit-btn");
-  submitBtn.disabled = true;
-  submitBtn.textContent = "កំពុងបញ្ជូន...";
+      <div class="success-check-ring" aria-hidden="true">
+        <svg viewBox="0 0 64 64" class="checkmark-svg">
+          <circle class="checkmark-bg" cx="32" cy="32" r="28" />
+          <circle class="checkmark-circle" cx="32" cy="32" r="28" fill="none" />
+          <path class="checkmark-check" fill="none" d="M18.5 33.5l9 9 18.5-19.5" />
+        </svg>
+      </div>
 
-  const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-  const manualTg = customerTelegramInput ? customerTelegramInput.value.trim() : "";
-  const finalTgHandle = manualTg
-    ? (manualTg.startsWith("@") || manualTg.toLowerCase().startsWith("id:") ? manualTg : `@${manualTg}`)
-    : capturedTelegramInfo.username;
+      <h3 class="success-title">Payment Success</h3>
+      <p class="success-subtitle">ការទូទាត់ KHQR ជោគជ័យ ហើយការកម្ម៉ង់ត្រូវបានបញ្ជូនស្វ័យប្រវត្តិ។</p>
 
-  const orderData = {
-    tranId: currentTranId,
-    md5: currentMd5,
-    items: [...cart],
-    totalPrice,
-    customerName: document.getElementById("customer-name").value.trim(),
-    customerPhone: document.getElementById("customer-phone").value.trim(),
-    customerAddress: document.getElementById("customer-address").value.trim(),
-    paymentMethod: "KHQR",
-    paymentStatus: (isAutoPaidVerified || paymentSlipDataUrl) ? "paid_confirmed" : "khqr_auto_pending",
-    paymentSlip: paymentSlipDataUrl,
-    telegramUsername: finalTgHandle || "គ្មាន",
-    telegramUserId: capturedTelegramInfo.id
+      <div class="success-meta">
+        <div>
+          <span>ស្ថានភាព</span>
+          <strong class="paid-text">✓ Payment Success</strong>
+        </div>
+        <div>
+          <span>កូដប្រតិបត្តិការ</span>
+          <strong>${tranId || "-"}</strong>
+        </div>
+        <div>
+          <span>ទឹកប្រាក់សរុប</span>
+          <strong>$${Number(grandTotal).toFixed(2)}</strong>
+        </div>
+      </div>
+
+      <div class="success-progress-wrap">
+        <div id="success-progress-bar" class="success-progress-bar"></div>
+      </div>
+
+      <div class="success-countdown">
+        បិទស្វ័យប្រវត្តិក្នុង <span id="success-sec-count">${secondsLeft}</span>s
+      </div>
+
+      <button type="button" id="success-close-now-btn" class="success-close-btn">
+        ✓ Payment Success • បិទឥឡូវនេះ
+      </button>
+    </div>
+  `;
+
+  document.getElementById("info-modal-title").textContent = "Payment Success";
+  document.getElementById("info-modal-body").innerHTML = successHtml;
+  infoModal.classList.remove("hidden");
+
+  requestAnimationFrame(() => {
+    const bar = document.getElementById("success-progress-bar");
+    if (bar) {
+      bar.style.transition = `width ${SUCCESS_MODAL_SECONDS}s linear`;
+      bar.style.width = "0%";
+    }
+  });
+
+  const closeNow = () => {
+    clearSuccessTimers();
+    infoModal.classList.add("hidden");
   };
 
-  try {
-    await window.StoreDB.createOrder(orderData);
+  const closeBtn = document.getElementById("success-close-now-btn");
+  if (closeBtn) closeBtn.addEventListener("click", closeNow, { once: true });
 
+  successCountdownInterval = setInterval(() => {
+    secondsLeft -= 1;
+    const el = document.getElementById("success-sec-count");
+    if (el) el.textContent = String(Math.max(0, secondsLeft));
+    if (secondsLeft <= 0) {
+      clearInterval(successCountdownInterval);
+      successCountdownInterval = null;
+    }
+  }, 1000);
+
+  successModalTimer = setTimeout(closeNow, SUCCESS_MODAL_SECONDS * 1000);
+}
+
+async function submitOrderNow(autoTriggered = false) {
+  if (!cart.length || isSubmittingOrder) return false;
+
+  const { grandTotal, payload } = buildOrderPayload();
+  if (autoTriggered && !document.getElementById("customer-telegram").value.trim()) {
+    payload.customerPhone = capturedTelegramInfo.username || "Telegram";
+    payload.trackingPhone = payload.customerPhone;
+  }
+
+  isSubmittingOrder = true;
+  stopPaymentLoops();
+  if (submitOrderBtn) submitOrderBtn.disabled = true;
+
+  try {
+    await window.StoreDB.createOrder(payload);
     try {
       await fetch(`${PYTHON_PAYMENT_API}/api/orders/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderData)
+        body: JSON.stringify(payload)
       });
-    } catch (pyErr) {
-      console.warn("Python backend unreachable:", pyErr);
+    } catch {
+      // offline python server
     }
 
-    stopPaymentLoops();
-
-    if (tg && tg.showAlert) {
-      tg.showAlert("ការកម្ម៉ង់របស់អ្នកត្រូវបានបញ្ជូនរួចរាល់! ប្រព័ន្ធនឹងបន្ត Check KHQR របស់អ្នក។");
-    } else {
-      alert("ការកម្ម៉ង់របស់អ្នកត្រូវបានបញ្ជូនរួចរាល់!");
-    }
+    myOrders.unshift({ ...payload, id: payload.tranId, grandTotal, statusLabel: "Paid" });
+    localStorage.setItem(ORDERS_KEY, JSON.stringify(myOrders.slice(0, 30)));
 
     cart = [];
     paymentSlipDataUrl = "";
-    currentTranId = "";
-    currentMd5 = "";
+    currentDeeplink = "";
     isAutoPaidVerified = false;
-    slipPreviewImg.classList.add("hidden");
     updateCartUI(false);
-    cartModal.classList.add("hidden");
-    orderForm.reset();
-    initTelegramCapture();
-  } catch (err) {
-    console.error("Create order failed:", err);
-    alert("មានបញ្ហាក្នុងការបញ្ជូន សូមព្យាយាមម្តងទៀត។");
+    showSuccessToastAndClose(payload.tranId, grandTotal);
+    return true;
   } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = "បញ្ជាក់ការកម្ម៉ង់ឥឡូវនេះ";
+    isSubmittingOrder = false;
+    if (submitOrderBtn) submitOrderBtn.disabled = false;
+  }
+}
+
+async function pollPaymentStatusOnce(manualClick = false) {
+  if (!currentTranId || isSubmittingOrder) return;
+  if (manualClick) setAutoCheckState("checking", "កំពុង Verify Payment ជាមួយ Bakong / Server...");
+  try {
+    const res = await fetch(`${PYTHON_PAYMENT_API}/api/payway/status/${encodeURIComponent(currentTranId)}`);
+    if (!res.ok) throw new Error("offline");
+    const data = await res.json();
+    if (data && data.status === "paid") {
+      stopPaymentLoops();
+      setAutoCheckState("paid", "✓ Payment Success! កំពុងបញ្ចប់ការកម្ម៉ង់ស្វ័យប្រវត្តិ...");
+      await submitOrderNow(true);
+      return;
+    }
+  } catch {
+    // fallback message on manual verify
+  }
+  if (manualClick && !isAutoPaidVerified) {
+    setAutoCheckState("checking", "មិនទាន់ឃើញការទូទាត់ ឬអាចភ្ជាប់ Slip ដើម្បីផ្ទៀងផ្ទាត់។");
+  }
+}
+
+verifyPaymentBtn.addEventListener("click", () => pollPaymentStatusOnce(true));
+
+copyAccBtn.addEventListener("click", async () => {
+  const clean = (khqrAccountNumber.textContent || "").replace(/\s+/g, "");
+  try {
+    await navigator.clipboard.writeText(clean);
+    copyAccBtn.textContent = "Copied!";
+    setTimeout(() => { copyAccBtn.textContent = "Copy"; }, 1500);
+  } catch {
+    alert("លេខគណនី៖ " + khqrAccountNumber.textContent);
   }
 });
 
-window.StoreDB.subscribeProducts((items, err) => {
-  if (err && items.length === 0) {
-    renderEmptyState("បញ្ហាទាញទិន្នន័យ", "សូមពិនិត្យការកំណត់ Database ក្នុង db.js។");
+function openKhqrCheckout() {
+  if (!currentDeeplink) return;
+  if (tg && tg.openLink) tg.openLink(currentDeeplink);
+  else window.open(currentDeeplink, "_blank", "noopener");
+}
+window.openKhqrCheckout = openKhqrCheckout;
+
+async function createFreshKhqrSession(grandTotal) {
+  currentTranId = `CG${Date.now()}`;
+  currentMd5 = "";
+  currentDeeplink = "";
+  khqrAmountDisplay.textContent = `$${Number(grandTotal).toFixed(2)}`;
+  khqrTranLabel.textContent = `កូដ៖ ${currentTranId}`;
+  khqrQrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(currentTranId + "|" + grandTotal.toFixed(2))}`;
+
+  stopPaymentLoops();
+  remainingSeconds = QR_EXPIRY_SECONDS;
+  khqrTimerBadge.textContent = "05:00";
+  setAutoCheckState("checking", "កំពុងបង្កើត QR ពី KHQRPay API...");
+
+  try {
+    const res = await fetch(`${PYTHON_PAYMENT_API}/api/payment-info`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amount: grandTotal,
+        telegramUserId: capturedTelegramInfo.id,
+        telegramUsername: capturedTelegramInfo.username
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    if (data && data.success) {
+      currentTranId = data.tranId || currentTranId;
+      currentMd5 = data.md5 || "";
+      currentDeeplink = data.deeplink || data.checkoutUrl || "";
+      khqrTranLabel.textContent = `កូដ៖ ${currentTranId}`;
+      if (data.accountNumber) khqrAccountNumber.textContent = data.accountNumber;
+      if (data.qrImageUrl) khqrQrImg.src = data.qrImageUrl;
+
+      if (data.ttlSeconds) {
+        remainingSeconds = Math.max(10, Number(data.ttlSeconds));
+      }
+      if (data.status === "paid") {
+        setAutoCheckState("paid", "✓ Payment Success! កំពុងបញ្ចប់ការកម្ម៉ង់ស្វ័យប្រវត្តិ...");
+        await submitOrderNow(true);
+        return;
+      }
+      if (data.providerUsed) {
+        setAutoCheckState("checking", "កំពុង Check ការទូទាត់ KHQR ស្វ័យប្រវត្តិ...");
+      } else {
+        setAutoCheckState("checking", `⚠️ Fallback QR: ${data.providerError || "ពិនិត្យ API Key / Server"}`);
+      }
+    }
+  } catch (err) {
+    console.warn("Payment API error:", err);
+    setAutoCheckState("checking", "⚠️ មិនអាចភ្ជាប់ Python Payment Server (127.0.0.1:5000)");
+  }
+
+  qrTimerInterval = setInterval(() => {
+    remainingSeconds -= 1;
+    const m = String(Math.max(0, Math.floor(remainingSeconds / 60))).padStart(2, "0");
+    const s = String(Math.max(0, remainingSeconds % 60)).padStart(2, "0");
+    khqrTimerBadge.textContent = `${m}:${s}`;
+    if (remainingSeconds <= 0) createFreshKhqrSession(grandTotal);
+  }, 1000);
+  autoCheckInterval = setInterval(() => pollPaymentStatusOnce(false), 5000);
+}
+
+regenerateQrBtn.addEventListener("click", () => {
+  const grand = cart.reduce((s, i) => s + i.price * i.qty, 0) + getDeliveryFee();
+  if (cart.length) createFreshKhqrSession(grand);
+});
+
+window.addToCart = function(productId) {
+  const prod = [...STARTER_BUNDLES, ...allProducts].find((p) => p.id === productId);
+  if (!prod) return;
+  const ex = cart.find((c) => c.id === prod.id);
+  if (ex) ex.qty += 1;
+  else cart.push({ id: prod.id, name: prod.name, price: Number(prod.price), imageUrl: prod.imageUrl || DEFAULT_KIT_IMAGE, qty: 1 });
+  updateCartUI(false);
+};
+
+window.updateQty = function(productId, delta) {
+  const idx = cart.findIndex((c) => c.id === productId);
+  if (idx === -1) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  updateCartUI(true);
+};
+
+function updateCartUI(regen) {
+  const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+  const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const fee = cart.length ? getDeliveryFee() : 0;
+  const grandTotal = subtotal + fee;
+
+  if (totalQty > 0) {
+    cartBadge.textContent = totalQty;
+    cartBadge.classList.remove("hidden");
+    navCartSubtotal.textContent = `$${subtotal.toFixed(2)}`;
+    navCartSubtotal.classList.remove("hidden");
+    floatingCartBar.classList.remove("hidden");
+    floatingCount.textContent = `${totalQty} ឈុត`;
+    floatingTotal.textContent = `$${grandTotal.toFixed(2)}`;
+  } else {
+    cartBadge.classList.add("hidden");
+    navCartSubtotal.classList.add("hidden");
+    floatingCartBar.classList.add("hidden");
+    stopPaymentLoops();
+  }
+
+  if (!cart.length) {
+    cartItemsContainer.innerHTML = `<div class="empty-card"><h3>កន្ត្រកទំនិញនៅទទេ</h3></div>`;
+    cartSummaryBox.classList.add("hidden");
     return;
   }
+
+  cartItemsContainer.innerHTML = cart.map((i) => `
+    <div class="cart-item">
+      <div><h4>${i.name}</h4><span>$${(i.price * i.qty).toFixed(2)}</span></div>
+      <div class="qty-controls">
+        <button type="button" class="qty-btn" onclick="updateQty('${i.id}', -1)">-</button>
+        <span>${i.qty}</span>
+        <button type="button" class="qty-btn" onclick="updateQty('${i.id}', 1)">+</button>
+      </div>
+    </div>
+  `).join("");
+
+  cartSubtotalEl.textContent = `$${subtotal.toFixed(2)}`;
+  cartDeliveryFeeEl.textContent = `$${fee.toFixed(2)}`;
+  cartGrandTotal.textContent = `$${grandTotal.toFixed(2)}`;
+  cartSummaryBox.classList.remove("hidden");
+
+  if (regen && !cartModal.classList.contains("hidden")) createFreshKhqrSession(grandTotal);
+}
+
+document.getElementById("open-cart-btn").addEventListener("click", () => {
+  updateCartUI(false);
+  cartModal.classList.remove("hidden");
+  const grand = cart.reduce((s, i) => s + i.price * i.qty, 0) + getDeliveryFee();
+  if (cart.length) createFreshKhqrSession(grand);
+});
+document.getElementById("view-cart-btn").addEventListener("click", () => document.getElementById("open-cart-btn").click());
+document.getElementById("close-cart-modal").addEventListener("click", () => { cartModal.classList.add("hidden"); stopPaymentLoops(); });
+
+document.getElementById("payment-slip-file").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  paymentSlipDataUrl = await window.StoreDB.compressImageFile(file, 640, 0.7);
+  const img = document.getElementById("slip-preview-img");
+  img.src = paymentSlipDataUrl;
+  img.classList.remove("hidden");
+  setAutoCheckState("paid", "✓ Payment Success! កំពុងបញ្ចប់ការកម្ម៉ង់ស្វ័យប្រវត្តិ...");
+  await submitOrderNow(true);
+});
+
+if (submitOrderBtn) {
+  submitOrderBtn.classList.add("hidden");
+}
+
+orderFormEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await submitOrderNow(false);
+});
+
+searchInputEl.addEventListener("input", () => renderProducts(getActiveFilter()));
+filterBtns.forEach((btn) => btn.addEventListener("click", () => {
+  filterBtns.forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  renderProducts(btn.dataset.filter);
+}));
+
+wishlistCountEl.textContent = wishlist.length;
+renderCombos();
+window.StoreDB.subscribeProducts((items) => {
   allProducts = items;
   renderProducts(getActiveFilter());
 }, true);
